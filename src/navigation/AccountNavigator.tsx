@@ -10,6 +10,7 @@ import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { useApp } from '../state/AppContext';
+import { AccessDeniedRoute } from './AccessDeniedRoute';
 import { MissingMemberRoute } from './MissingMemberRoute';
 import { ScreenShell } from './ScreenShell';
 import { AccountStackParamList } from './types';
@@ -17,7 +18,7 @@ import { AccountStackParamList } from './types';
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
 export function AccountNavigator() {
-  const { familyMembers } = useApp();
+  const { canReviewRequests, familyMembers } = useApp();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -25,6 +26,7 @@ export function AccountNavigator() {
         {({ navigation }) => (
           <ScreenShell withinTab>
             <AccountScreen
+              canReviewRequests={canReviewRequests}
               onOpenData={() => navigation.navigate('DataManagement')}
               onOpenFamilyLink={() => navigation.navigate('FamilyLink')}
               onOpenMember={(member) =>
@@ -57,11 +59,18 @@ export function AccountNavigator() {
         )}
       </Stack.Screen>
       <Stack.Screen name="EditRequests">
-        {({ navigation }) => (
-          <ScreenShell>
-            <EditRequestsScreen onBack={() => navigation.goBack()} />
-          </ScreenShell>
-        )}
+        {({ navigation }) =>
+          canReviewRequests ? (
+            <ScreenShell>
+              <EditRequestsScreen onBack={() => navigation.goBack()} />
+            </ScreenShell>
+          ) : (
+            <AccessDeniedRoute
+              message="Chỉ Chủ cây mới được duyệt yêu cầu liên kết và đề xuất chỉnh sửa."
+              onBack={() => navigation.goBack()}
+            />
+          )
+        }
       </Stack.Screen>
       <Stack.Screen name="NotificationSettings">
         {({ navigation }) => (

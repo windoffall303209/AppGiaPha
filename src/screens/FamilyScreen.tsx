@@ -27,6 +27,7 @@ interface FamilyScreenProps {
   onOpenMember: (member: Member) => void;
   onAddMember: () => void;
   onOpenRelationshipFinder: () => void;
+  canAddMember: boolean;
 }
 
 export function FamilyScreen({
@@ -34,6 +35,7 @@ export function FamilyScreen({
   onOpenMember,
   onAddMember,
   onOpenRelationshipFinder,
+  canAddMember,
 }: FamilyScreenProps) {
   const [view, setView] = useState<FamilyView>('tree');
   const [query, setQuery] = useState('');
@@ -59,8 +61,8 @@ export function FamilyScreen({
   return (
     <View style={styles.container}>
       <ScreenHeader
-        actionLabel={view === 'members' ? '+ Thêm' : undefined}
-        onAction={view === 'members' ? onAddMember : undefined}
+        actionLabel={view === 'members' && canAddMember ? '+ Thêm' : undefined}
+        onAction={view === 'members' && canAddMember ? onAddMember : undefined}
         title="Gia phả"
       />
       <View style={styles.tabs}>
@@ -82,6 +84,7 @@ export function FamilyScreen({
       ) : (
         <MemberDirectory
           filter={filter}
+          canAddMember={canAddMember}
           members={filteredMembers}
           onAddMember={onAddMember}
           onChangeFilter={setFilter}
@@ -281,6 +284,7 @@ interface MemberDirectoryProps {
   onOpenMember: (member: Member) => void;
   onAddMember: () => void;
   onOpenRelationshipFinder: () => void;
+  canAddMember: boolean;
 }
 
 function MemberDirectory({
@@ -292,6 +296,7 @@ function MemberDirectory({
   onOpenMember,
   onAddMember,
   onOpenRelationshipFinder,
+  canAddMember,
 }: MemberDirectoryProps) {
   const filters: Array<{ key: MemberFilter; label: string }> = [
     { key: 'all', label: 'Tất cả' },
@@ -367,13 +372,15 @@ function MemberDirectory({
         ) : null}
       </ScrollView>
 
-      <Pressable
-        accessibilityLabel="Thêm thành viên"
-        onPress={onAddMember}
-        style={styles.fab}
-      >
-        <Ionicons color={colors.inverse} name="add" size={28} />
-      </Pressable>
+      {canAddMember ? (
+        <Pressable
+          accessibilityLabel="Thêm thành viên"
+          onPress={onAddMember}
+          style={styles.fab}
+        >
+          <Ionicons color={colors.inverse} name="add" size={28} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

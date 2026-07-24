@@ -27,11 +27,26 @@ export function EditRequestsScreen({ onBack }: EditRequestsScreenProps) {
   const {
     approveMemberEditProposal,
     approveFamilyLinkRequest,
+    canReviewRequests,
     familyLinkRequests,
     memberEditProposals,
     rejectFamilyLinkRequest,
     rejectMemberEditProposal,
   } = useApp();
+
+  if (!canReviewRequests) {
+    return (
+      <View style={styles.container}>
+        <ScreenHeader onBack={onBack} title="Yêu cầu chỉnh sửa" />
+        <View style={styles.forbidden}>
+          <AppText variant="heading2">Chỉ Chủ cây được xét duyệt</AppText>
+          <AppText color={colors.textSecondary}>
+            Tài khoản của bạn không có quyền duyệt hoặc từ chối yêu cầu.
+          </AppText>
+        </View>
+      </View>
+    );
+  }
 
   const confirmReview = (proposal: MemberEditProposal, approve: boolean) => {
     Alert.alert(
@@ -182,6 +197,10 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.canvas,
     flex: 1,
+  },
+  forbidden: {
+    gap: spacing.md,
+    padding: spacing.xl,
   },
   content: {
     gap: spacing.lg,

@@ -7,6 +7,7 @@ import { FamilyScreen } from '../screens/FamilyScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { RelationshipFinderScreen } from '../screens/RelationshipFinderScreen';
 import { useApp } from '../state/AppContext';
+import { AccessDeniedRoute } from './AccessDeniedRoute';
 import { MissingMemberRoute } from './MissingMemberRoute';
 import { ScreenShell } from './ScreenShell';
 import { FamilyStackParamList, MainTabParamList } from './types';
@@ -14,7 +15,7 @@ import { FamilyStackParamList, MainTabParamList } from './types';
 const Stack = createNativeStackNavigator<FamilyStackParamList>();
 
 export function FamilyNavigator() {
-  const { familyMembers } = useApp();
+  const { canAddMember, familyMembers } = useApp();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -22,6 +23,7 @@ export function FamilyNavigator() {
         {({ navigation }) => (
           <ScreenShell withinTab>
             <FamilyScreen
+              canAddMember={canAddMember}
               familyMembers={familyMembers}
               onAddMember={() => navigation.navigate('AddMember')}
               onOpenMember={(member) =>
@@ -58,16 +60,23 @@ export function FamilyNavigator() {
         }}
       </Stack.Screen>
       <Stack.Screen name="AddMember">
-        {({ navigation }) => (
-          <ScreenShell>
-            <AddMemberScreen
+        {({ navigation }) =>
+          canAddMember ? (
+            <ScreenShell>
+              <AddMemberScreen
+                onBack={() => navigation.goBack()}
+                onCreated={(member) =>
+                  navigation.replace('MemberDetail', { memberId: member.id })
+                }
+              />
+            </ScreenShell>
+          ) : (
+            <AccessDeniedRoute
+              message="Chỉ Chủ cây và Biên tập viên mới được thêm thành viên."
               onBack={() => navigation.goBack()}
-              onCreated={(member) =>
-                navigation.replace('MemberDetail', { memberId: member.id })
-              }
             />
-          </ScreenShell>
-        )}
+          )
+        }
       </Stack.Screen>
       <Stack.Screen name="EditMemberProposal">
         {({ navigation, route }) => {

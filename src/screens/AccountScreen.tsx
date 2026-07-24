@@ -9,6 +9,7 @@ import { colors, radii, shadow, spacing } from '../theme/tokens';
 import { Member } from '../types';
 
 interface AccountScreenProps {
+  canReviewRequests: boolean;
   onOpenNotificationSettings: () => void;
   onOpenMember: (member: Member) => void;
   onOpenProfile: () => void;
@@ -28,6 +29,7 @@ const menuItems = [
 ] as const;
 
 export function AccountScreen({
+  canReviewRequests,
   onOpenNotificationSettings,
   onOpenMember,
   onOpenProfile,
@@ -37,6 +39,7 @@ export function AccountScreen({
   onOpenData,
 }: AccountScreenProps) {
   const {
+    activeFamily,
     currentLinkedMemberId,
     currentProfile,
     currentUsername,
@@ -44,6 +47,11 @@ export function AccountScreen({
     familyMembers,
     logout,
   } = useApp();
+  const roleLabel = {
+    OWNER: 'Chủ cây',
+    EDITOR: 'Biên tập viên',
+    VIEWER: 'Thành viên',
+  }[currentProfile.role];
   const linkedMember = familyMembers.find(
     (member) => member.id === currentLinkedMemberId,
   );
@@ -116,7 +124,9 @@ export function AccountScreen({
             <AppText color={colors.inverse} variant="heading2">
               {displayName}
             </AppText>
-            <AppText color={colors.goldSoft}>@{currentUsername} · Thành viên</AppText>
+            <AppText color={colors.goldSoft}>
+              @{currentUsername} · {roleLabel}
+            </AppText>
             <View style={styles.linkedBadge}>
               <Ionicons
                 color={colors.goldSoft}
@@ -149,7 +159,9 @@ export function AccountScreen({
           </View>
           <View style={styles.treeCopy}>
             <AppText variant="title">
-              {linkedMember ? 'Dòng họ Nguyễn' : 'Tìm gia phả của bạn'}
+              {linkedMember
+                ? activeFamily?.name ?? 'Gia phả của tôi'
+                : 'Tìm gia phả của bạn'}
             </AppText>
             <AppText color={colors.textSecondary} variant="caption">
               {linkedMember
@@ -166,14 +178,16 @@ export function AccountScreen({
           Quản lý tài khoản
         </AppText>
         <View style={styles.menu}>
-          {menuItems.map((item, index) => (
+          {menuItems
+            .filter((item) => item.id !== 'requests' || canReviewRequests)
+            .map((item, index, visibleItems) => (
             <Pressable
               accessibilityRole="button"
               key={item.id}
               onPress={() => handleMenuPress(item.id)}
               style={({ pressed }) => [
                 styles.menuItem,
-                index < menuItems.length - 1 && styles.menuDivider,
+                index < visibleItems.length - 1 && styles.menuDivider,
                 pressed && styles.pressed,
               ]}
             >
