@@ -14,6 +14,9 @@ import {
 const AUTH_STORAGE_KEY = '@gia-pha-viet/authenticated';
 const ACCOUNT_STORAGE_KEY = '@gia-pha-viet/accounts';
 const CURRENT_USERNAME_STORAGE_KEY = '@gia-pha-viet/current-username';
+const AUTH_SECURE_KEY = 'gia-pha-viet.authenticated';
+const ACCOUNT_SECURE_KEY = 'gia-pha-viet.accounts';
+const CURRENT_USERNAME_SECURE_KEY = 'gia-pha-viet.current-username';
 const NOTIFICATION_STORAGE_KEY = '@gia-pha-viet/notifications';
 const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
 const PROPOSAL_STORAGE_KEY = '@gia-pha-viet/member-edit-proposals';
@@ -45,15 +48,18 @@ const defaultNotificationPreferences: NotificationPreferences = {
   sound: true,
 };
 
-async function readSecureValueWithMigration(key: string) {
-  const secureValue = await SecureStore.getItemAsync(key);
+async function readSecureValueWithMigration(
+  secureKey: string,
+  legacyStorageKey: string,
+) {
+  const secureValue = await SecureStore.getItemAsync(secureKey);
   if (secureValue !== null) {
     return secureValue;
   }
-  const legacyValue = await AsyncStorage.getItem(key);
+  const legacyValue = await AsyncStorage.getItem(legacyStorageKey);
   if (legacyValue !== null) {
-    await SecureStore.setItemAsync(key, legacyValue);
-    await AsyncStorage.removeItem(key);
+    await SecureStore.setItemAsync(secureKey, legacyValue);
+    await AsyncStorage.removeItem(legacyStorageKey);
   }
   return legacyValue;
 }
@@ -154,9 +160,12 @@ export function AppProvider({ children }: PropsWithChildren) {
           storedNotificationPreferences,
           storedLinkRequests,
         ] = await Promise.all([
-          readSecureValueWithMigration(AUTH_STORAGE_KEY),
-          readSecureValueWithMigration(ACCOUNT_STORAGE_KEY),
-          readSecureValueWithMigration(CURRENT_USERNAME_STORAGE_KEY),
+          readSecureValueWithMigration(AUTH_SECURE_KEY, AUTH_STORAGE_KEY),
+          readSecureValueWithMigration(ACCOUNT_SECURE_KEY, ACCOUNT_STORAGE_KEY),
+          readSecureValueWithMigration(
+            CURRENT_USERNAME_SECURE_KEY,
+            CURRENT_USERNAME_STORAGE_KEY,
+          ),
           AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
           AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
@@ -236,8 +245,8 @@ export function AppProvider({ children }: PropsWithChildren) {
     }
 
     await Promise.all([
-      SecureStore.setItemAsync(AUTH_STORAGE_KEY, 'true'),
-      SecureStore.setItemAsync(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+      SecureStore.setItemAsync(AUTH_SECURE_KEY, 'true'),
+      SecureStore.setItemAsync(CURRENT_USERNAME_SECURE_KEY, normalizedUsername),
     ]);
     setCurrentUsername(normalizedUsername);
     setAuthenticated(true);
@@ -268,9 +277,9 @@ export function AppProvider({ children }: PropsWithChildren) {
 
     const nextAccounts = [...accounts, { username: normalizedUsername, password }];
     await Promise.all([
-      SecureStore.setItemAsync(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
-      SecureStore.setItemAsync(AUTH_STORAGE_KEY, 'true'),
-      SecureStore.setItemAsync(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+      SecureStore.setItemAsync(ACCOUNT_SECURE_KEY, JSON.stringify(nextAccounts)),
+      SecureStore.setItemAsync(AUTH_SECURE_KEY, 'true'),
+      SecureStore.setItemAsync(CURRENT_USERNAME_SECURE_KEY, normalizedUsername),
     ]);
     setAccounts(nextAccounts);
     setCurrentUsername(normalizedUsername);
@@ -298,7 +307,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
     setAccounts(nextAccounts);
     await SecureStore.setItemAsync(
-      ACCOUNT_STORAGE_KEY,
+      ACCOUNT_SECURE_KEY,
       JSON.stringify(nextAccounts),
     );
     return 'success';
@@ -310,15 +319,15 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
     setAccounts(nextAccounts);
     await SecureStore.setItemAsync(
-      ACCOUNT_STORAGE_KEY,
+      ACCOUNT_SECURE_KEY,
       JSON.stringify(nextAccounts),
     );
   };
 
   const logout = async () => {
     await Promise.all([
-      SecureStore.deleteItemAsync(AUTH_STORAGE_KEY),
-      SecureStore.deleteItemAsync(CURRENT_USERNAME_STORAGE_KEY),
+      SecureStore.deleteItemAsync(AUTH_SECURE_KEY),
+      SecureStore.deleteItemAsync(CURRENT_USERNAME_SECURE_KEY),
     ]);
     setCurrentUsername('');
     setAuthenticated(false);
@@ -488,7 +497,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
     setAccounts(nextAccounts);
     await Promise.all([
-      SecureStore.setItemAsync(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
+      SecureStore.setItemAsync(ACCOUNT_SECURE_KEY, JSON.stringify(nextAccounts)),
       persistLinkRequests(nextRequests),
       addNotification({
         id: `link-approved-${Date.now()}`,
@@ -529,7 +538,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
     setAccounts(nextAccounts);
     await SecureStore.setItemAsync(
-      ACCOUNT_STORAGE_KEY,
+      ACCOUNT_SECURE_KEY,
       JSON.stringify(nextAccounts),
     );
   };
