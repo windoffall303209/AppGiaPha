@@ -9,7 +9,7 @@ import { colors, radii, shadow, spacing } from '../theme/tokens';
 import { Member } from '../types';
 
 interface AccountScreenProps {
-  onNavigateNotifications: () => void;
+  onOpenNotificationSettings: () => void;
   onOpenMember: (member: Member) => void;
   onOpenProfile: () => void;
   onOpenSecurity: () => void;
@@ -25,7 +25,7 @@ const menuItems = [
 ] as const;
 
 export function AccountScreen({
-  onNavigateNotifications,
+  onOpenNotificationSettings,
   onOpenMember,
   onOpenProfile,
   onOpenSecurity,
@@ -45,7 +45,7 @@ export function AccountScreen({
       return;
     }
     if (id === 'notifications') {
-      onNavigateNotifications();
+      onOpenNotificationSettings();
       return;
     }
     if (id === 'requests') {

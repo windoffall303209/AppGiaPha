@@ -15,6 +15,8 @@ const CURRENT_USERNAME_STORAGE_KEY = '@gia-pha-viet/current-username';
 const NOTIFICATION_STORAGE_KEY = '@gia-pha-viet/notifications';
 const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
 const PROPOSAL_STORAGE_KEY = '@gia-pha-viet/member-edit-proposals';
+const NOTIFICATION_PREFERENCE_STORAGE_KEY =
+  '@gia-pha-viet/notification-preferences';
 
 interface LocalAccount {
   username: string;
@@ -24,6 +26,20 @@ interface LocalAccount {
 
 type RegisterResult = 'success' | 'duplicate' | 'invalid';
 type ChangePasswordResult = 'success' | 'wrong-password' | 'invalid';
+
+export interface NotificationPreferences {
+  events: boolean;
+  articles: boolean;
+  memberChanges: boolean;
+  sound: boolean;
+}
+
+const defaultNotificationPreferences: NotificationPreferences = {
+  events: true,
+  articles: true,
+  memberChanges: true,
+  sound: true,
+};
 
 const demoAccount: LocalAccount = {
   username: 'namvu',
@@ -45,6 +61,7 @@ interface AppContextValue {
   notifications: AppNotification[];
   familyMembers: Member[];
   memberEditProposals: MemberEditProposal[];
+  notificationPreferences: NotificationPreferences;
   unreadCount: number;
   login: (username: string, password: string) => Promise<boolean>;
   register: (
@@ -66,6 +83,9 @@ interface AppContextValue {
   createMemberEditProposal: (proposal: MemberEditProposal) => Promise<void>;
   approveMemberEditProposal: (id: string) => Promise<void>;
   rejectMemberEditProposal: (id: string) => Promise<void>;
+  updateNotificationPreferences: (
+    preferences: NotificationPreferences,
+  ) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -80,6 +100,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [memberEditProposals, setMemberEditProposals] = useState<
     MemberEditProposal[]
   >([]);
+  const [notificationPreferences, setNotificationPreferences] = useState(
+    defaultNotificationPreferences,
+  );
   const currentAccount = accounts.find(
     (account) => account.username === currentUsername,
   );
@@ -99,6 +122,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           storedNotifications,
           storedMembers,
           storedProposals,
+          storedNotificationPreferences,
         ] = await Promise.all([
           AsyncStorage.getItem(AUTH_STORAGE_KEY),
           AsyncStorage.getItem(ACCOUNT_STORAGE_KEY),
@@ -106,6 +130,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
           AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
+          AsyncStorage.getItem(NOTIFICATION_PREFERENCE_STORAGE_KEY),
         ]);
         setAuthenticated(storedAuth === 'true');
         setCurrentUsername(
@@ -131,6 +156,11 @@ export function AppProvider({ children }: PropsWithChildren) {
             JSON.parse(storedProposals) as MemberEditProposal[],
           );
         }
+        if (storedNotificationPreferences) {
+          setNotificationPreferences(
+            JSON.parse(storedNotificationPreferences) as NotificationPreferences,
+          );
+        }
       } catch {
         setAuthenticated(false);
         setAccounts([demoAccount]);
@@ -138,6 +168,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         setNotifications(initialNotifications);
         setFamilyMembers(initialMembers);
         setMemberEditProposals([]);
+        setNotificationPreferences(defaultNotificationPreferences);
       } finally {
         setHydrated(true);
       }
@@ -263,6 +294,17 @@ export function AppProvider({ children }: PropsWithChildren) {
   };
 
   const addNotification = async (notification: AppNotification) => {
+    const preferenceEnabled =
+      notification.type === 'event'
+        ? notificationPreferences.events
+        : notification.type === 'article'
+          ? notificationPreferences.articles
+          : notification.type === 'member'
+            ? notificationPreferences.memberChanges
+            : true;
+    if (!preferenceEnabled) {
+      return;
+    }
     await persistNotifications([notification, ...notifications]);
   };
 
@@ -344,6 +386,16 @@ export function AppProvider({ children }: PropsWithChildren) {
     ]);
   };
 
+  const updateNotificationPreferences = async (
+    preferences: NotificationPreferences,
+  ) => {
+    setNotificationPreferences(preferences);
+    await AsyncStorage.setItem(
+      NOTIFICATION_PREFERENCE_STORAGE_KEY,
+      JSON.stringify(preferences),
+    );
+  };
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
@@ -352,6 +404,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       currentProfile,
       familyMembers,
       memberEditProposals,
+      notificationPreferences,
       notifications,
       unreadCount: notifications.filter((notification) => notification.unread).length,
       login,
@@ -366,6 +419,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       createMemberEditProposal,
       approveMemberEditProposal,
       rejectMemberEditProposal,
+      updateNotificationPreferences,
     }),
     [
       accounts,
@@ -374,6 +428,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       familyMembers,
       hydrated,
       memberEditProposals,
+      notificationPreferences,
       notifications,
     ],
   );

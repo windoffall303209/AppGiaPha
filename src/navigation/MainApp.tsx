@@ -19,6 +19,7 @@ import {
   ActivityDetailScreen,
   ActivitySelection,
 } from '../screens/ActivityDetailScreen';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -32,7 +33,7 @@ export function MainApp() {
     useState<ActivitySelection | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   const [accountScreen, setAccountScreen] = useState<
-    'profile' | 'security' | 'requests' | null
+    'profile' | 'security' | 'requests' | 'notifications' | null
   >(null);
   const { familyMembers, unreadCount } = useApp();
 
@@ -114,6 +115,8 @@ export function MainApp() {
           <ProfileSettingsScreen onBack={() => setAccountScreen(null)} />
         ) : accountScreen === 'security' ? (
           <ChangePasswordScreen onBack={() => setAccountScreen(null)} />
+        ) : accountScreen === 'notifications' ? (
+          <NotificationSettingsScreen onBack={() => setAccountScreen(null)} />
         ) : (
           <EditRequestsScreen onBack={() => setAccountScreen(null)} />
         )}
@@ -145,7 +148,7 @@ export function MainApp() {
           <NotificationsScreen />
         ) : (
           <AccountScreen
-            onNavigateNotifications={() => setActiveTab('notifications')}
+            onOpenNotificationSettings={() => setAccountScreen('notifications')}
             onOpenMember={setSelectedMember}
             onOpenProfile={() => setAccountScreen('profile')}
             onOpenSecurity={() => setAccountScreen('security')}
