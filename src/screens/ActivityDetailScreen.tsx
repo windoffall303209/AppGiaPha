@@ -1,11 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useImageUpload } from '../hooks/useImageUpload';
+import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
-import { Album, Article, FamilyEvent } from '../types';
+import { Album, Article, FamilyEvent, MediaAsset } from '../types';
 
 export type ActivitySelection =
   | { kind: 'event'; item: FamilyEvent }
@@ -135,7 +146,29 @@ function ArticleDetail({ article, onBack }: { article: Article; onBack: () => vo
 }
 
 function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
+  const { activeFamily, canAddMember } = useApp();
+  const [uploadedMedia, setUploadedMedia] = useState<MediaAsset[]>([]);
+  const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
   const visibleItems = Math.min(album.itemCount, 12);
+
+  const uploadMedia = async () => {
+    if (!activeFamily) {
+      Alert.alert('Chưa chọn gia phả', 'Hãy chọn một gia phả trước khi tải tệp.');
+      return;
+    }
+    const uploaded = await pickAndUpload({
+      allowVideo: true,
+      allowsEditing: false,
+      bucket: 'family-media',
+      entityId: album.id,
+      entityType: 'album',
+      familyId: activeFamily.id,
+    });
+    if (uploaded) {
+      setUploadedMedia((current) => [uploaded, ...current]);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <ScreenHeader onBack={onBack} title="Album" />
@@ -155,10 +188,46 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
         <View style={styles.albumHeading}>
           <AppText variant="heading2">Nội dung album</AppText>
           <AppText color={colors.textSecondary} variant="caption">
-            Hiển thị {visibleItems}/{album.itemCount}
+            {uploadedMedia.length
+              ? `${uploadedMedia.length} tệp vừa tải lên`
+              : `Hiển thị ${visibleItems}/${album.itemCount}`}
           </AppText>
         </View>
+        {canAddMember ? (
+          <AppButton
+            icon="cloud-upload-outline"
+            label="Thêm ảnh hoặc video"
+            loading={uploading}
+            onPress={() => void uploadMedia()}
+            variant="soft"
+          />
+        ) : null}
+        {uploadError ? (
+          <AppText color={colors.error} variant="caption">
+            {uploadError}
+          </AppText>
+        ) : null}
         <View style={styles.mediaGrid}>
+          {uploadedMedia.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() =>
+                Alert.alert(
+                  item.kind === 'video' ? 'Video đã tải lên' : 'Ảnh đã tải lên',
+                  'Tệp đã được lưu trên kho lưu trữ của gia phả.',
+                )
+              }
+              style={styles.mediaTile}
+            >
+              {item.kind === 'image' ? (
+                <Image source={{ uri: item.publicUrl }} style={styles.mediaImage} />
+              ) : (
+                <View style={styles.videoTile}>
+                  <Ionicons color={colors.inverse} name="play-circle" size={40} />
+                </View>
+              )}
+            </Pressable>
+          ))}
           {Array.from({ length: visibleItems }, (_, index) => (
             <Pressable
               key={index}
@@ -320,6 +389,18 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: radii.md,
     justifyContent: 'center',
+    overflow: 'hidden',
     width: '31.7%',
+  },
+  mediaImage: {
+    height: '100%',
+    width: '100%',
+  },
+  videoTile: {
+    alignItems: 'center',
+    backgroundColor: colors.brand,
+    height: '100%',
+    justifyContent: 'center',
+    width: '100%',
   },
 });

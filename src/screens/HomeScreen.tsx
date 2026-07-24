@@ -31,7 +31,11 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       style={styles.container}
     >
       <View style={styles.header}>
-        <Avatar initials={initials || 'TV'} size={42} />
+        <Avatar
+          imageUrl={currentProfile.avatarUrl}
+          initials={initials || 'TV'}
+          size={42}
+        />
         <View style={styles.greeting}>
           <AppText color={colors.textSecondary} variant="caption">
             Xin chào,

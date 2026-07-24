@@ -3,7 +3,9 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 
 import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
+import { Avatar } from '../components/Avatar';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useImageUpload } from '../hooks/useImageUpload';
 import { useApp } from '../state/AppContext';
 import { colors, fonts, radii, spacing } from '../theme/tokens';
 import { Gender, UserProfile } from '../types';
@@ -21,7 +23,25 @@ export function ProfileSettingsScreen({ onBack }: ProfileSettingsScreenProps) {
     currentProfile.birthYear ? String(currentProfile.birthYear) : '',
   );
   const [hometown, setHometown] = useState(currentProfile.hometown);
+  const [avatarUrl, setAvatarUrl] = useState(currentProfile.avatarUrl);
   const [saving, setSaving] = useState(false);
+  const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
+  const initials = (fullName || currentUsername)
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+
+  const changeAvatar = async () => {
+    const media = await pickAndUpload({
+      bucket: 'avatars',
+      entityType: 'profile',
+      entityId: currentProfile.id,
+      allowsEditing: true,
+    });
+    if (media) setAvatarUrl(media.publicUrl);
+  };
 
   const save = async () => {
     const parsedBirthYear = birthYear ? Number(birthYear) : undefined;
@@ -47,6 +67,7 @@ export function ProfileSettingsScreen({ onBack }: ProfileSettingsScreenProps) {
       gender,
       birthYear: parsedBirthYear,
       hometown: hometown.trim(),
+      avatarUrl,
     };
     setSaving(true);
     await updateProfile(profile);
@@ -64,6 +85,20 @@ export function ProfileSettingsScreen({ onBack }: ProfileSettingsScreenProps) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.avatarSection}>
+          <Avatar imageUrl={avatarUrl} initials={initials || 'TV'} size={88} />
+          <AppButton
+            label="Chọn ảnh đại diện"
+            loading={uploading}
+            onPress={() => void changeAvatar()}
+            variant="outline"
+          />
+          {uploadError ? (
+            <AppText color={colors.error} variant="caption">
+              {uploadError}
+            </AppText>
+          ) : null}
+        </View>
         <View style={styles.account}>
           <AppText color={colors.textSecondary} variant="caption">
             TÊN ĐĂNG NHẬP
@@ -179,6 +214,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     gap: spacing.xs,
     padding: spacing.lg,
+  },
+  avatarSection: {
+    alignItems: 'center',
+    gap: spacing.md,
   },
   field: {
     gap: spacing.sm,

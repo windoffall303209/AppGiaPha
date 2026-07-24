@@ -119,7 +119,12 @@ export function AccountScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileCard}>
-          <Avatar initials={initials} inverse size={72} />
+          <Avatar
+            imageUrl={currentProfile.avatarUrl}
+            initials={initials}
+            inverse
+            size={72}
+          />
           <View style={styles.profileCopy}>
             <AppText color={colors.inverse} variant="heading2">
               {displayName}
