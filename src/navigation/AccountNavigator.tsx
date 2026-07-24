@@ -1,0 +1,134 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { AccountScreen } from '../screens/AccountScreen';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+import { DataManagementScreen } from '../screens/DataManagementScreen';
+import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
+import { EditRequestsScreen } from '../screens/EditRequestsScreen';
+import { FamilyLinkScreen } from '../screens/FamilyLinkScreen';
+import { MemberDetailScreen } from '../screens/MemberDetailScreen';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
+import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
+import { useApp } from '../state/AppContext';
+import { ScreenShell } from './ScreenShell';
+import { AccountStackParamList } from './types';
+
+const Stack = createNativeStackNavigator<AccountStackParamList>();
+
+export function AccountNavigator() {
+  const { familyMembers } = useApp();
+
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Account">
+        {({ navigation }) => (
+          <ScreenShell withinTab>
+            <AccountScreen
+              onOpenData={() => navigation.navigate('DataManagement')}
+              onOpenFamilyLink={() => navigation.navigate('FamilyLink')}
+              onOpenMember={(member) =>
+                navigation.navigate('AccountMemberDetail', {
+                  memberId: member.id,
+                })
+              }
+              onOpenNotificationSettings={() =>
+                navigation.navigate('NotificationSettings')
+              }
+              onOpenProfile={() => navigation.navigate('Profile')}
+              onOpenRequests={() => navigation.navigate('EditRequests')}
+              onOpenSecurity={() => navigation.navigate('Security')}
+            />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="Profile">
+        {({ navigation }) => (
+          <ScreenShell>
+            <ProfileSettingsScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="Security">
+        {({ navigation }) => (
+          <ScreenShell>
+            <ChangePasswordScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="EditRequests">
+        {({ navigation }) => (
+          <ScreenShell>
+            <EditRequestsScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="NotificationSettings">
+        {({ navigation }) => (
+          <ScreenShell>
+            <NotificationSettingsScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="FamilyLink">
+        {({ navigation }) => (
+          <ScreenShell>
+            <FamilyLinkScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="DataManagement">
+        {({ navigation }) => (
+          <ScreenShell>
+            <DataManagementScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="AccountMemberDetail">
+        {({ navigation, route }) => {
+          const member = familyMembers.find(
+            (item) => item.id === route.params.memberId,
+          );
+          if (!member) {
+            navigation.goBack();
+            return null;
+          }
+          return (
+            <ScreenShell>
+              <MemberDetailScreen
+                member={member}
+                onBack={() => navigation.goBack()}
+                onEdit={() =>
+                  navigation.navigate('AccountEditMemberProposal', {
+                    memberId: member.id,
+                  })
+                }
+              />
+            </ScreenShell>
+          );
+        }}
+      </Stack.Screen>
+      <Stack.Screen name="AccountEditMemberProposal">
+        {({ navigation, route }) => {
+          const member = familyMembers.find(
+            (item) => item.id === route.params.memberId,
+          );
+          if (!member) {
+            navigation.goBack();
+            return null;
+          }
+          return (
+            <ScreenShell>
+              <EditMemberProposalScreen
+                member={member}
+                onBack={() => navigation.goBack()}
+                onSubmitted={() =>
+                  navigation.popTo('EditRequests')
+                }
+              />
+            </ScreenShell>
+          );
+        }}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}

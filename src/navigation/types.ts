@@ -1,0 +1,51 @@
+import { NavigatorScreenParams } from '@react-navigation/native';
+
+import { ActivitySelection } from '../screens/ActivityDetailScreen';
+
+export type AuthStackParamList = {
+  Login: undefined;
+  Register: undefined;
+};
+
+export type HomeStackParamList = {
+  Home: undefined;
+};
+
+export type FamilyStackParamList = {
+  Family: undefined;
+  MemberDetail: { memberId: string };
+  AddMember: undefined;
+  EditMemberProposal: { memberId: string };
+  RelationshipFinder: undefined;
+};
+
+export type ActivitiesStackParamList = {
+  Activities: undefined;
+  ActivityDetail: { selection: ActivitySelection };
+};
+
+export type NotificationsStackParamList = {
+  Notifications: undefined;
+};
+
+export type AccountStackParamList = {
+  Account: undefined;
+  Profile: undefined;
+  Security: undefined;
+  EditRequests: undefined;
+  NotificationSettings: undefined;
+  FamilyLink: undefined;
+  DataManagement: undefined;
+  AccountMemberDetail: { memberId: string };
+  AccountEditMemberProposal: { memberId: string };
+};
+
+export type MainTabParamList = {
+  HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
+  FamilyTab: NavigatorScreenParams<FamilyStackParamList> | undefined;
+  ActivitiesTab: NavigatorScreenParams<ActivitiesStackParamList> | undefined;
+  NotificationsTab:
+    | NavigatorScreenParams<NotificationsStackParamList>
+    | undefined;
+  AccountTab: NavigatorScreenParams<AccountStackParamList> | undefined;
+};

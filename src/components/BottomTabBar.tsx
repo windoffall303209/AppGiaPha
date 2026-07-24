@@ -1,53 +1,116 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
-import { MainTab } from '../types';
 import { AppText } from './AppText';
 
-interface BottomTabBarProps {
-  activeTab: MainTab;
-  onChange: (tab: MainTab) => void;
-  unreadCount: number;
-}
-
 const tabs: Array<{
-  key: MainTab;
+  key: string;
   label: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   activeIcon: React.ComponentProps<typeof Ionicons>['name'];
 }> = [
-  { key: 'home', label: 'Trang chủ', icon: 'home-outline', activeIcon: 'home' },
-  { key: 'family', label: 'Gia phả', icon: 'git-network-outline', activeIcon: 'git-network' },
-  { key: 'activities', label: 'Hoạt động', icon: 'calendar-outline', activeIcon: 'calendar' },
   {
-    key: 'notifications',
+    key: 'HomeTab',
+    label: 'Trang chủ',
+    icon: 'home-outline',
+    activeIcon: 'home',
+  },
+  {
+    key: 'FamilyTab',
+    label: 'Gia phả',
+    icon: 'git-network-outline',
+    activeIcon: 'git-network',
+  },
+  {
+    key: 'ActivitiesTab',
+    label: 'Hoạt động',
+    icon: 'calendar-outline',
+    activeIcon: 'calendar',
+  },
+  {
+    key: 'NotificationsTab',
     label: 'Thông báo',
     icon: 'notifications-outline',
     activeIcon: 'notifications',
   },
-  { key: 'account', label: 'Tài khoản', icon: 'person-outline', activeIcon: 'person' },
+  {
+    key: 'AccountTab',
+    label: 'Tài khoản',
+    icon: 'person-outline',
+    activeIcon: 'person',
+  },
 ];
 
-export function BottomTabBar({ activeTab, onChange, unreadCount }: BottomTabBarProps) {
-  const selectTab = (tab: MainTab) => {
+const rootRoutes = new Set([
+  'Home',
+  'Family',
+  'Activities',
+  'Notifications',
+  'Account',
+]);
+
+export function BottomTabBar({
+  state,
+  descriptors,
+  navigation,
+}: BottomTabBarProps) {
+  const { unreadCount } = useApp();
+  const insets = useSafeAreaInsets();
+  const activeRoute = state.routes[state.index];
+  const focusedNestedRoute = getFocusedRouteNameFromRoute(activeRoute);
+
+  if (focusedNestedRoute && !rootRoutes.has(focusedNestedRoute)) {
+    return null;
+  }
+
+  const selectTab = (
+    route: (typeof state.routes)[number],
+    focused: boolean,
+  ) => {
     void Haptics.selectionAsync();
-    onChange(tab);
+    const event = navigation.emit({
+      type: 'tabPress',
+      target: route.key,
+      canPreventDefault: true,
+    });
+
+    if (!focused && !event.defaultPrevented) {
+      navigation.navigate(route.name, route.params);
+    }
   };
 
   return (
-    <View style={styles.container}>
-      {tabs.map((tab) => {
-        const active = tab.key === activeTab;
-        const showBadge = tab.key === 'notifications' && unreadCount > 0;
+    <View
+      style={[
+        styles.container,
+        { height: 78 + insets.bottom, paddingBottom: insets.bottom },
+      ]}
+    >
+      {state.routes.map((route, index) => {
+        const tab = tabs.find((item) => item.key === route.name);
+        if (!tab) return null;
+
+        const active = state.index === index;
+        const showBadge =
+          route.name === 'NotificationsTab' && unreadCount > 0;
+        const options = descriptors[route.key].options;
 
         return (
           <Pressable
+            accessibilityLabel={options.tabBarAccessibilityLabel}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            key={tab.key}
-            onPress={() => selectTab(tab.key)}
+            key={route.key}
+            onLongPress={() =>
+              navigation.emit({ type: 'tabLongPress', target: route.key })
+            }
+            onPress={() => selectTab(route, active)}
             style={styles.item}
           >
             <View style={[styles.iconPill, active && styles.iconPillActive]}>
@@ -84,7 +147,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    height: 78,
   },
   item: {
     alignItems: 'center',
@@ -114,14 +176,13 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     height: 17,
     justifyContent: 'center',
+    minWidth: 17,
     position: 'absolute',
     right: -5,
     top: -5,
-    minWidth: 17,
   },
   badgeText: {
     fontSize: 9,
     lineHeight: 11,
   },
 });
-
