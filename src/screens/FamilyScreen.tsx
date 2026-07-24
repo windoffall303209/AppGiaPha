@@ -12,7 +12,6 @@ import { AppText } from '../components/AppText';
 import { MemberCard } from '../components/MemberCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SegmentedTabs } from '../components/SegmentedTabs';
-import { members } from '../data/mockData';
 import { colors, fonts, radii, shadow, spacing } from '../theme/tokens';
 import { Member } from '../types';
 
@@ -20,18 +19,19 @@ type FamilyView = 'tree' | 'members';
 type MemberFilter = 'all' | 'male' | 'female' | 'deceased' | 'inLaw';
 
 interface FamilyScreenProps {
+  familyMembers: Member[];
   onOpenMember: (member: Member) => void;
   onAddMember: () => void;
 }
 
-export function FamilyScreen({ onOpenMember, onAddMember }: FamilyScreenProps) {
+export function FamilyScreen({ familyMembers, onOpenMember, onAddMember }: FamilyScreenProps) {
   const [view, setView] = useState<FamilyView>('tree');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<MemberFilter>('all');
 
   const filteredMembers = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('vi');
-    return members.filter((member) => {
+    return familyMembers.filter((member) => {
       const matchesQuery =
         !normalizedQuery ||
         member.fullName.toLocaleLowerCase('vi').includes(normalizedQuery) ||
@@ -44,7 +44,7 @@ export function FamilyScreen({ onOpenMember, onAddMember }: FamilyScreenProps) {
         (filter === 'inLaw' && Boolean(member.relation));
       return matchesQuery && matchesFilter;
     });
-  }, [filter, query]);
+  }, [familyMembers, filter, query]);
 
   return (
     <View style={styles.container}>
@@ -64,7 +64,7 @@ export function FamilyScreen({ onOpenMember, onAddMember }: FamilyScreenProps) {
         />
       </View>
       {view === 'tree' ? (
-        <FamilyTree onOpenMember={onOpenMember} />
+        <FamilyTree familyMembers={familyMembers} onOpenMember={onOpenMember} />
       ) : (
         <MemberDirectory
           filter={filter}
@@ -80,10 +80,14 @@ export function FamilyScreen({ onOpenMember, onAddMember }: FamilyScreenProps) {
   );
 }
 
-function FamilyTree({ onOpenMember }: Pick<FamilyScreenProps, 'onOpenMember'>) {
+function FamilyTree({
+  familyMembers,
+  onOpenMember,
+}: Pick<FamilyScreenProps, 'familyMembers' | 'onOpenMember'>) {
   const [zoom, setZoom] = useState(1);
 
-  const findMember = (id: string) => members.find((member) => member.id === id)!;
+  const findMember = (id: string) =>
+    familyMembers.find((member) => member.id === id)!;
 
   return (
     <View style={styles.treeContainer}>
@@ -487,4 +491,3 @@ const styles = StyleSheet.create({
     width: 56,
   },
 });
-

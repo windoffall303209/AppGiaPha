@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
 import { BottomTabBar } from '../components/BottomTabBar';
+import { AddMemberScreen } from '../screens/AddMemberScreen';
 import { FamilyScreen } from '../screens/FamilyScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
@@ -21,7 +22,22 @@ const placeholderTitles: Record<Exclude<MainTab, 'home'>, string> = {
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
-  const { unreadCount } = useApp();
+  const [addingMember, setAddingMember] = useState(false);
+  const { familyMembers, unreadCount } = useApp();
+
+  if (addingMember) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <AddMemberScreen
+          onBack={() => setAddingMember(false)}
+          onCreated={(member) => {
+            setAddingMember(false);
+            setSelectedMember(member);
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   if (selectedMember) {
     return (
@@ -41,7 +57,8 @@ export function MainApp() {
           <HomeScreen onNavigate={setActiveTab} />
         ) : activeTab === 'family' ? (
           <FamilyScreen
-            onAddMember={() => setSelectedMember(membersPlaceholder)}
+            familyMembers={familyMembers}
+            onAddMember={() => setAddingMember(true)}
             onOpenMember={setSelectedMember}
           />
         ) : (
@@ -62,21 +79,6 @@ export function MainApp() {
   );
 }
 
-const membersPlaceholder: Member = {
-  id: 'new',
-  fullName: 'Thành viên mới',
-  initials: 'TM',
-  gender: 'male',
-  birthYear: 2000,
-  generation: 7,
-  branch: 'Chi 1',
-  status: 'living',
-  hometown: 'Chưa cập nhật',
-  address: 'Chưa cập nhật',
-  occupation: 'Chưa cập nhật',
-  biography: 'Hồ sơ mẫu để minh họa luồng thêm thành viên.',
-  childIds: [],
-};
 
 const styles = StyleSheet.create({
   safeArea: {

@@ -5,7 +5,6 @@ import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
 import { Avatar } from '../components/Avatar';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { members } from '../data/mockData';
 import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
 import { Member } from '../types';
@@ -16,9 +15,9 @@ interface MemberDetailScreenProps {
 }
 
 export function MemberDetailScreen({ member, onBack }: MemberDetailScreenProps) {
-  const { addNotification } = useApp();
+  const { addNotification, familyMembers } = useApp();
   const findName = (id?: string) =>
-    id ? members.find((item) => item.id === id)?.fullName : undefined;
+    id ? familyMembers.find((item) => item.id === id)?.fullName : undefined;
 
   const relationships = [
     ['Cha', findName(member.fatherId)],
@@ -207,4 +206,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-
