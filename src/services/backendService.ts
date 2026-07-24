@@ -458,13 +458,11 @@ export const backendService = {
 
   async searchFamilies(query: string) {
     const normalized = query.trim();
-    const { data, error } = await requireSupabase()
-      .from('families')
-      .select('id, code, name, origin, founded_year, description')
-      .or(
-        `code.ilike.%${normalized}%,name.ilike.%${normalized}%,origin.ilike.%${normalized}%`,
-      )
-      .limit(10);
+    if (!normalized) return [];
+    const { data, error } = await requireSupabase().rpc('search_families', {
+      search_term: normalized,
+      result_limit: 10,
+    });
     throwOnError(error);
     return (data ?? []).map((row: any) => ({
       id: row.id,
