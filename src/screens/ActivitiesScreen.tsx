@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from '../components/AppText';
 import { EventCard } from '../components/EventCard';
@@ -8,10 +8,47 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { albums, articles, events } from '../data/mockData';
 import { colors, radii, spacing } from '../theme/tokens';
-import { ActivityTab, Article } from '../types';
+import { ActivityTab, Album, Article, FamilyEvent } from '../types';
 
-export function ActivitiesScreen() {
+interface ActivitiesScreenProps {
+  onOpenEvent: (event: FamilyEvent) => void;
+  onOpenArticle: (article: Article) => void;
+  onOpenAlbum: (album: Album) => void;
+}
+
+export function ActivitiesScreen({
+  onOpenEvent,
+  onOpenArticle,
+  onOpenAlbum,
+}: ActivitiesScreenProps) {
   const [activeTab, setActiveTab] = useState<ActivityTab>('events');
+  const [query, setQuery] = useState('');
+  const normalizedQuery = query.trim().toLocaleLowerCase('vi');
+  const filteredEvents = useMemo(
+    () =>
+      events.filter(
+        (event) =>
+          event.title.toLocaleLowerCase('vi').includes(normalizedQuery) ||
+          event.location.toLocaleLowerCase('vi').includes(normalizedQuery),
+      ),
+    [normalizedQuery],
+  );
+  const filteredArticles = useMemo(
+    () =>
+      articles.filter(
+        (article) =>
+          article.title.toLocaleLowerCase('vi').includes(normalizedQuery) ||
+          article.category.toLocaleLowerCase('vi').includes(normalizedQuery),
+      ),
+    [normalizedQuery],
+  );
+  const filteredAlbums = useMemo(
+    () =>
+      albums.filter((album) =>
+        album.title.toLocaleLowerCase('vi').includes(normalizedQuery),
+      ),
+    [normalizedQuery],
+  );
 
   return (
     <View style={styles.container}>
@@ -35,19 +72,46 @@ export function ActivitiesScreen() {
           value={activeTab}
         />
       </View>
+      <View style={styles.search}>
+        <Ionicons color={colors.textSecondary} name="search" size={20} />
+        <TextInput
+          onChangeText={setQuery}
+          placeholder={
+            activeTab === 'events'
+              ? 'Tìm sự kiện hoặc địa điểm'
+              : activeTab === 'articles'
+                ? 'Tìm bài viết hoặc chuyên mục'
+                : 'Tìm album'
+          }
+          placeholderTextColor={colors.textSecondary}
+          style={styles.searchInput}
+          value={query}
+        />
+        {query ? (
+          <Pressable accessibilityLabel="Xóa tìm kiếm" onPress={() => setQuery('')}>
+            <Ionicons color={colors.textSecondary} name="close-circle" size={20} />
+          </Pressable>
+        ) : null}
+      </View>
 
       {activeTab === 'events' ? (
-        <EventList />
+        <EventList events={filteredEvents} onOpen={onOpenEvent} />
       ) : activeTab === 'articles' ? (
-        <ArticleList />
+        <ArticleList articles={filteredArticles} onOpen={onOpenArticle} />
       ) : (
-        <AlbumList />
+        <AlbumList albums={filteredAlbums} onOpen={onOpenAlbum} />
       )}
     </View>
   );
 }
 
-function EventList() {
+function EventList({
+  events: visibleEvents,
+  onOpen,
+}: {
+  events: FamilyEvent[];
+  onOpen: (event: FamilyEvent) => void;
+}) {
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.today}>
@@ -64,31 +128,30 @@ function EventList() {
 
       <AppText variant="heading2">30 ngày tới</AppText>
       <View style={styles.list}>
-        {events.map((event) => (
+        {visibleEvents.map((event) => (
           <EventCard
             event={event}
             key={event.id}
-            onPress={() =>
-              Alert.alert(
-                event.title,
-                `${event.dateLabel}, ${event.time}\n${event.location}\n\n${event.description}`,
-              )
-            }
+            onPress={() => onOpen(event)}
           />
         ))}
       </View>
+      {!visibleEvents.length ? <EmptyContent label="Không tìm thấy sự kiện" /> : null}
     </ScrollView>
   );
 }
 
-function ArticleList() {
-  const openArticle = (article: Article) => {
-    Alert.alert(article.title, `${article.summary}\n\nChuyên mục: ${article.category}`);
-  };
-
+function ArticleList({
+  articles: visibleArticles,
+  onOpen,
+}: {
+  articles: Article[];
+  onOpen: (article: Article) => void;
+}) {
+  const featuredArticle = visibleArticles[0];
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.featuredArticle}>
+      {featuredArticle ? <View style={styles.featuredArticle}>
         <View style={styles.featuredMark}>
           <Ionicons color={colors.goldSoft} name="newspaper-outline" size={28} />
         </View>
@@ -96,22 +159,22 @@ function ArticleList() {
           BÀI VIẾT MỚI
         </AppText>
         <AppText color={colors.inverse} variant="heading1">
-          {articles[0].title}
+          {featuredArticle.title}
         </AppText>
-        <AppText color={colors.goldSoft}>{articles[0].summary}</AppText>
-        <Pressable onPress={() => openArticle(articles[0])} style={styles.readMore}>
+        <AppText color={colors.goldSoft}>{featuredArticle.summary}</AppText>
+        <Pressable onPress={() => onOpen(featuredArticle)} style={styles.readMore}>
           <AppText color={colors.brand} variant="label">
             Đọc bài viết
           </AppText>
         </Pressable>
-      </View>
+      </View> : null}
 
       <AppText variant="heading2">Tất cả bài viết</AppText>
       <View style={styles.list}>
-        {articles.slice(1).map((article) => (
+        {visibleArticles.slice(1).map((article) => (
           <Pressable
             key={article.id}
-            onPress={() => openArticle(article)}
+            onPress={() => onOpen(article)}
             style={({ pressed }) => [styles.article, pressed && styles.pressed]}
           >
             <View style={styles.articleIcon}>
@@ -129,11 +192,18 @@ function ArticleList() {
           </Pressable>
         ))}
       </View>
+      {!visibleArticles.length ? <EmptyContent label="Không tìm thấy bài viết" /> : null}
     </ScrollView>
   );
 }
 
-function AlbumList() {
+function AlbumList({
+  albums: visibleAlbums,
+  onOpen,
+}: {
+  albums: Album[];
+  onOpen: (album: Album) => void;
+}) {
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.albumIntro}>
@@ -146,15 +216,10 @@ function AlbumList() {
         </View>
       </View>
       <View style={styles.albumGrid}>
-        {albums.map((album) => (
+        {visibleAlbums.map((album) => (
           <Pressable
             key={album.id}
-            onPress={() =>
-              Alert.alert(
-                album.title,
-                `${album.description}\n${album.itemCount} ảnh và video.`,
-              )
-            }
+            onPress={() => onOpen(album)}
             style={({ pressed }) => [styles.album, pressed && styles.pressed]}
           >
             <View style={[styles.albumCover, { backgroundColor: album.accent }]}>
@@ -174,7 +239,18 @@ function AlbumList() {
           </Pressable>
         ))}
       </View>
+      {!visibleAlbums.length ? <EmptyContent label="Không tìm thấy album" /> : null}
     </ScrollView>
+  );
+}
+
+function EmptyContent({ label }: { label: string }) {
+  return (
+    <View style={styles.empty}>
+      <Ionicons color={colors.gold} name="search-outline" size={38} />
+      <AppText variant="title">{label}</AppText>
+      <AppText color={colors.textSecondary}>Hãy thử một từ khóa khác.</AppText>
+    </View>
   );
 }
 
@@ -187,6 +263,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.lg,
+  },
+  search: {
+    alignItems: 'center',
+    backgroundColor: colors.raised,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    height: 48,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  searchInput: {
+    color: colors.text,
+    flex: 1,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
   },
   content: {
     gap: spacing.xxl,
@@ -289,5 +384,9 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
   },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 60,
+  },
 });
-

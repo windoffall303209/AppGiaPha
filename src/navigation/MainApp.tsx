@@ -15,6 +15,10 @@ import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
 import { EditRequestsScreen } from '../screens/EditRequestsScreen';
 import { RelationshipFinderScreen } from '../screens/RelationshipFinderScreen';
+import {
+  ActivityDetailScreen,
+  ActivitySelection,
+} from '../screens/ActivityDetailScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -24,6 +28,8 @@ export function MainApp() {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [findingRelationship, setFindingRelationship] = useState(false);
+  const [activitySelection, setActivitySelection] =
+    useState<ActivitySelection | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   const [accountScreen, setAccountScreen] = useState<
     'profile' | 'security' | 'requests' | null
@@ -75,6 +81,17 @@ export function MainApp() {
     );
   }
 
+  if (activitySelection) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <ActivityDetailScreen
+          onBack={() => setActivitySelection(null)}
+          selection={activitySelection}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (selectedMember) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
@@ -117,7 +134,13 @@ export function MainApp() {
             onOpenRelationshipFinder={() => setFindingRelationship(true)}
           />
         ) : activeTab === 'activities' ? (
-          <ActivitiesScreen />
+          <ActivitiesScreen
+            onOpenAlbum={(item) => setActivitySelection({ kind: 'album', item })}
+            onOpenArticle={(item) =>
+              setActivitySelection({ kind: 'article', item })
+            }
+            onOpenEvent={(item) => setActivitySelection({ kind: 'event', item })}
+          />
         ) : activeTab === 'notifications' ? (
           <NotificationsScreen />
         ) : (
