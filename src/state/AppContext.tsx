@@ -17,6 +17,7 @@ interface AppContextValue {
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
   addNotification: (notification: AppNotification) => Promise<void>;
   addMember: (member: Member) => Promise<void>;
 }
@@ -85,6 +86,14 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
   };
 
+  const markNotificationRead = async (id: string) => {
+    await persistNotifications(
+      notifications.map((notification) =>
+        notification.id === id ? { ...notification, unread: false } : notification,
+      ),
+    );
+  };
+
   const addNotification = async (notification: AppNotification) => {
     await persistNotifications([notification, ...notifications]);
   };
@@ -105,6 +114,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       login,
       logout,
       markAllNotificationsRead,
+      markNotificationRead,
       addNotification,
       addMember,
     }),

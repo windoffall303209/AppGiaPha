@@ -9,6 +9,7 @@ import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { FamilyScreen } from '../screens/FamilyScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
+import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { useApp } from '../state/AppContext';
 import { colors, spacing } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -64,6 +65,8 @@ export function MainApp() {
           />
         ) : activeTab === 'activities' ? (
           <ActivitiesScreen />
+        ) : activeTab === 'notifications' ? (
+          <NotificationsScreen />
         ) : (
           <View style={styles.placeholder}>
             <AppText variant="heading1">{placeholderTitles[activeTab]}</AppText>
