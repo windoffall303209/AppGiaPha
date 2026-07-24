@@ -377,6 +377,7 @@ export const backendService = {
       .eq('id', userData.user.id)
       .single();
     throwOnError(profileError);
+    if (!profile) throw new Error('PROFILE_NOT_FOUND');
     const { error } = await client.from('family_link_requests').insert({
       family_id: familyId,
       member_id: memberId,
