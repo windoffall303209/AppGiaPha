@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
 
 import { initialNotifications, members as initialMembers } from '../data/mockData';
-import { AppNotification, Member } from '../types';
+import { AppNotification, Member, UserProfile } from '../types';
 
 const AUTH_STORAGE_KEY = '@gia-pha-viet/authenticated';
 const ACCOUNT_STORAGE_KEY = '@gia-pha-viet/accounts';
@@ -13,19 +13,29 @@ const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
 interface LocalAccount {
   username: string;
   password: string;
+  profile?: UserProfile;
 }
 
 type RegisterResult = 'success' | 'duplicate' | 'invalid';
+type ChangePasswordResult = 'success' | 'wrong-password' | 'invalid';
 
 const demoAccount: LocalAccount = {
   username: 'namvu',
   password: '123456',
+  profile: {
+    fullName: 'Nam Vũ',
+    nickname: 'Nam',
+    gender: 'male',
+    birthYear: 1994,
+    hometown: 'Hà Nội',
+  },
 };
 
 interface AppContextValue {
   hydrated: boolean;
   authenticated: boolean;
   currentUsername: string;
+  currentProfile: UserProfile;
   notifications: AppNotification[];
   familyMembers: Member[];
   unreadCount: number;
@@ -35,6 +45,12 @@ interface AppContextValue {
     password: string,
     passwordConfirmation: string,
   ) => Promise<RegisterResult>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+    passwordConfirmation: string,
+  ) => Promise<ChangePasswordResult>;
+  updateProfile: (profile: UserProfile) => Promise<void>;
   logout: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
@@ -51,6 +67,14 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [currentUsername, setCurrentUsername] = useState('');
   const [notifications, setNotifications] = useState(initialNotifications);
   const [familyMembers, setFamilyMembers] = useState(initialMembers);
+  const currentAccount = accounts.find(
+    (account) => account.username === currentUsername,
+  );
+  const currentProfile: UserProfile = currentAccount?.profile ?? {
+    fullName: currentUsername,
+    nickname: '',
+    hometown: '',
+  };
 
   useEffect(() => {
     const hydrate = async () => {
@@ -155,6 +179,37 @@ export function AppProvider({ children }: PropsWithChildren) {
     return 'success';
   };
 
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string,
+    passwordConfirmation: string,
+  ): Promise<ChangePasswordResult> => {
+    const accountIndex = accounts.findIndex(
+      (account) => account.username === currentUsername,
+    );
+    if (accountIndex < 0 || accounts[accountIndex].password !== currentPassword) {
+      return 'wrong-password';
+    }
+    if (newPassword.length < 6 || newPassword !== passwordConfirmation) {
+      return 'invalid';
+    }
+
+    const nextAccounts = accounts.map((account, index) =>
+      index === accountIndex ? { ...account, password: newPassword } : account,
+    );
+    setAccounts(nextAccounts);
+    await AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts));
+    return 'success';
+  };
+
+  const updateProfile = async (profile: UserProfile) => {
+    const nextAccounts = accounts.map((account) =>
+      account.username === currentUsername ? { ...account, profile } : account,
+    );
+    setAccounts(nextAccounts);
+    await AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts));
+  };
+
   const logout = async () => {
     await Promise.all([
       AsyncStorage.removeItem(AUTH_STORAGE_KEY),
@@ -201,11 +256,14 @@ export function AppProvider({ children }: PropsWithChildren) {
       hydrated,
       authenticated,
       currentUsername,
+      currentProfile,
       familyMembers,
       notifications,
       unreadCount: notifications.filter((notification) => notification.unread).length,
       login,
       register,
+      changePassword,
+      updateProfile,
       logout,
       markAllNotificationsRead,
       markNotificationRead,

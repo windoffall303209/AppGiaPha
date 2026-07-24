@@ -10,6 +10,8 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -18,6 +20,9 @@ export function MainApp() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [addingMember, setAddingMember] = useState(false);
+  const [accountScreen, setAccountScreen] = useState<'profile' | 'security' | null>(
+    null,
+  );
   const { familyMembers, unreadCount } = useApp();
 
   if (addingMember) {
@@ -45,6 +50,18 @@ export function MainApp() {
     );
   }
 
+  if (accountScreen) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        {accountScreen === 'profile' ? (
+          <ProfileSettingsScreen onBack={() => setAccountScreen(null)} />
+        ) : (
+          <ChangePasswordScreen onBack={() => setAccountScreen(null)} />
+        )}
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
       <View style={styles.content}>
@@ -64,6 +81,8 @@ export function MainApp() {
           <AccountScreen
             onNavigateNotifications={() => setActiveTab('notifications')}
             onOpenMember={setSelectedMember}
+            onOpenProfile={() => setAccountScreen('profile')}
+            onOpenSecurity={() => setAccountScreen('security')}
           />
         )}
       </View>

@@ -5,6 +5,7 @@ import { AppText } from '../components/AppText';
 import { Avatar } from '../components/Avatar';
 import { EventCard } from '../components/EventCard';
 import { articles, events } from '../data/mockData';
+import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
 import { MainTab } from '../types';
 
@@ -13,8 +14,15 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
+  const { currentProfile, currentUsername, familyMembers, unreadCount } = useApp();
   const nextEvent = events[0];
   const latestArticle = articles[0];
+  const displayName = currentProfile.fullName || currentUsername;
+  const initials = displayName
+    .split(/\s+/)
+    .slice(-2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
 
   return (
     <ScrollView
@@ -23,12 +31,12 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       style={styles.container}
     >
       <View style={styles.header}>
-        <Avatar initials="NV" size={42} />
+        <Avatar initials={initials || 'TV'} size={42} />
         <View style={styles.greeting}>
           <AppText color={colors.textSecondary} variant="caption">
             Xin chào,
           </AppText>
-          <AppText variant="title">Nam Vũ</AppText>
+          <AppText variant="title">{displayName}</AppText>
         </View>
         <Pressable
           accessibilityLabel="Mở thông báo"
@@ -36,7 +44,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           style={styles.notificationButton}
         >
           <Ionicons color={colors.brand} name="notifications-outline" size={21} />
-          <View style={styles.notificationDot} />
+          {unreadCount ? <View style={styles.notificationDot} /> : null}
         </Pressable>
       </View>
 
@@ -53,7 +61,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
         <View style={styles.summaryDivider} />
         <View style={styles.stats}>
           {[
-            ['326', 'Thành viên'],
+            [String(familyMembers.length), 'Thành viên'],
             ['8', 'Thế hệ'],
             ['4', 'Chi nhánh'],
           ].map(([value, label]) => (
@@ -260,4 +268,3 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.99 }],
   },
 });
-

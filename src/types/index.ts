@@ -6,6 +6,14 @@ export type Gender = 'male' | 'female';
 
 export type MemberStatus = 'living' | 'deceased';
 
+export interface UserProfile {
+  fullName: string;
+  nickname: string;
+  gender?: Gender;
+  birthYear?: number;
+  hometown: string;
+}
+
 export interface Member {
   id: string;
   fullName: string;
@@ -67,4 +75,3 @@ export interface AppNotification {
   time: string;
   unread: boolean;
 }
-

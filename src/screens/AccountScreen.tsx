@@ -11,6 +11,8 @@ import { Member } from '../types';
 interface AccountScreenProps {
   onNavigateNotifications: () => void;
   onOpenMember: (member: Member) => void;
+  onOpenProfile: () => void;
+  onOpenSecurity: () => void;
 }
 
 const menuItems = [
@@ -24,28 +26,33 @@ const menuItems = [
 export function AccountScreen({
   onNavigateNotifications,
   onOpenMember,
+  onOpenProfile,
+  onOpenSecurity,
 }: AccountScreenProps) {
-  const { currentUsername, familyMembers, logout } = useApp();
+  const { currentProfile, currentUsername, familyMembers, logout } = useApp();
   const linkedMember = familyMembers.find((member) => member.id === 'nam') ?? familyMembers[0];
   const isDemoAccount = currentUsername === 'namvu';
-  const displayName = isDemoAccount ? 'Nam Vũ' : currentUsername;
+  const displayName = currentProfile.fullName || (isDemoAccount ? 'Nam Vũ' : currentUsername);
   const initials = isDemoAccount
     ? 'NV'
     : currentUsername.slice(0, 2).toUpperCase() || 'TV';
 
   const handleMenuPress = (id: (typeof menuItems)[number]['id']) => {
     if (id === 'profile' && linkedMember) {
-      onOpenMember(linkedMember);
+      onOpenProfile();
       return;
     }
     if (id === 'notifications') {
       onNavigateNotifications();
       return;
     }
+    if (id === 'security') {
+      onOpenSecurity();
+      return;
+    }
 
     const messages: Partial<Record<(typeof menuItems)[number]['id'], string>> = {
       requests: 'Bạn chưa có yêu cầu nào đang chờ xử lý.',
-      security: 'Tài khoản đang được bảo vệ bằng phiên đăng nhập trên thiết bị.',
       help: 'Vui lòng liên hệ ban quản trị dòng họ khi cần hỗ trợ.',
     };
     Alert.alert(
@@ -69,7 +76,7 @@ export function AccountScreen({
     <View style={styles.container}>
       <ScreenHeader
         actionLabel="Cài đặt"
-        onAction={() => handleMenuPress('security')}
+        onAction={onOpenSecurity}
         title="Tài khoản"
       />
       <ScrollView
