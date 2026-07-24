@@ -27,7 +27,15 @@
     "plugins": [
       "expo-font",
       "expo-splash-screen",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gia Phả Việt cần truy cập thư viện để bạn chọn ảnh và video cho hồ sơ, album gia đình.",
+          "cameraPermission": "Gia Phả Việt cần truy cập camera để bạn chụp ảnh cho hồ sơ và hoạt động gia đình.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
