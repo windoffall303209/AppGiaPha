@@ -267,7 +267,20 @@ export function AppProvider({ children }: PropsWithChildren) {
   };
 
   const addMember = async (member: Member) => {
-    const nextMembers = [member, ...familyMembers];
+    const nextMembers = [
+      member,
+      ...familyMembers.map((existingMember) =>
+        existingMember.id === member.fatherId ||
+        existingMember.id === member.motherId
+          ? {
+              ...existingMember,
+              childIds: existingMember.childIds.includes(member.id)
+                ? existingMember.childIds
+                : [...existingMember.childIds, member.id],
+            }
+          : existingMember,
+      ),
+    ];
     setFamilyMembers(nextMembers);
     await AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(nextMembers));
   };

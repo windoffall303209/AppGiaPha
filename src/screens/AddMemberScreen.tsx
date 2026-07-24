@@ -6,7 +6,7 @@ import { AppText } from '../components/AppText';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useApp } from '../state/AppContext';
 import { colors, fonts, radii, spacing } from '../theme/tokens';
-import { Gender, Member } from '../types';
+import { Gender, Member, MemberStatus } from '../types';
 
 interface AddMemberScreenProps {
   onBack: () => void;
@@ -14,20 +14,43 @@ interface AddMemberScreenProps {
 }
 
 export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
-  const { addMember, addNotification } = useApp();
+  const { addMember, addNotification, familyMembers } = useApp();
   const [fullName, setFullName] = useState('');
   const [birthYear, setBirthYear] = useState('');
+  const [deathYear, setDeathYear] = useState('');
   const [gender, setGender] = useState<Gender>('male');
+  const [status, setStatus] = useState<MemberStatus>('living');
   const [hometown, setHometown] = useState('');
+  const [address, setAddress] = useState('');
   const [occupation, setOccupation] = useState('');
+  const [biography, setBiography] = useState('');
+  const [branch, setBranch] = useState('Chi 1');
+  const [fatherId, setFatherId] = useState<string>();
+  const [motherId, setMotherId] = useState<string>();
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     const parsedYear = Number(birthYear);
-    if (!fullName.trim() || !Number.isInteger(parsedYear) || parsedYear < 1900) {
+    const parsedDeathYear = deathYear ? Number(deathYear) : undefined;
+    const currentYear = new Date().getFullYear();
+    const parents = [fatherId, motherId]
+      .map((id) => familyMembers.find((member) => member.id === id))
+      .filter((parent): parent is Member => Boolean(parent));
+    if (
+      !fullName.trim() ||
+      !Number.isInteger(parsedYear) ||
+      parsedYear < 1800 ||
+      parsedYear > currentYear ||
+      parents.some((parent) => parsedYear <= parent.birthYear) ||
+      (status === 'deceased' &&
+        (parsedDeathYear === undefined ||
+          !Number.isInteger(parsedDeathYear) ||
+          parsedDeathYear < parsedYear ||
+          parsedDeathYear > currentYear))
+    ) {
       Alert.alert(
         'Thông tin chưa hợp lệ',
-        'Vui lòng nhập họ tên và năm sinh hợp lệ.',
+        'Kiểm tra họ tên, năm sinh, năm mất và quan hệ cha mẹ. Năm sinh phải sau năm sinh của cha mẹ.',
       );
       return;
     }
@@ -38,19 +61,26 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
       .slice(-2)
       .map((part) => part[0]?.toUpperCase())
       .join('');
+    const generation = parents.length
+      ? Math.max(...parents.map((parent) => parent.generation)) + 1
+      : Math.max(...familyMembers.map((member) => member.generation), 0) + 1;
     const member: Member = {
       id: `member-${Date.now()}`,
       fullName: fullName.trim(),
       initials,
       gender,
       birthYear: parsedYear,
-      generation: 7,
-      branch: 'Chi 1',
-      status: 'living',
+      deathYear: status === 'deceased' ? parsedDeathYear : undefined,
+      generation,
+      branch: branch.trim() || 'Chưa phân chi',
+      status,
       hometown: hometown.trim() || 'Chưa cập nhật',
-      address: 'Chưa cập nhật',
+      address: address.trim() || 'Chưa cập nhật',
       occupation: occupation.trim() || 'Chưa cập nhật',
-      biography: 'Hồ sơ vừa được thêm và đang chờ bổ sung thông tin.',
+      biography:
+        biography.trim() || 'Hồ sơ vừa được thêm và đang chờ bổ sung thông tin.',
+      fatherId,
+      motherId,
       childIds: [],
     };
 
@@ -117,6 +147,53 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
           </View>
         </View>
 
+        <View style={styles.field}>
+          <AppText variant="label">Trạng thái</AppText>
+          <View style={styles.genderRow}>
+            {[
+              ['living', 'Còn sống'],
+              ['deceased', 'Đã khuất'],
+            ].map(([key, label]) => {
+              const selected = status === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => setStatus(key as MemberStatus)}
+                  style={[styles.gender, selected && styles.genderSelected]}
+                >
+                  <AppText color={selected ? colors.inverse : colors.textSecondary}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {status === 'deceased' ? (
+          <Field
+            keyboardType="number-pad"
+            label="Năm mất *"
+            maxLength={4}
+            onChangeText={setDeathYear}
+            placeholder="Không được trước năm sinh"
+            value={deathYear}
+          />
+        ) : null}
+
+        <ParentSelector
+          candidates={familyMembers.filter((member) => member.gender === 'male')}
+          label="Cha"
+          onChange={setFatherId}
+          selectedId={fatherId}
+        />
+        <ParentSelector
+          candidates={familyMembers.filter((member) => member.gender === 'female')}
+          label="Mẹ"
+          onChange={setMotherId}
+          selectedId={motherId}
+        />
+
         <Field
           label="Quê quán"
           onChangeText={setHometown}
@@ -124,21 +201,31 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
           value={hometown}
         />
         <Field
+          label="Địa chỉ"
+          onChangeText={setAddress}
+          placeholder="Nơi đang sinh sống"
+          value={address}
+        />
+        <Field
           label="Nghề nghiệp"
           onChangeText={setOccupation}
           placeholder="Nghề nghiệp hiện tại"
           value={occupation}
         />
+        <Field
+          label="Tiểu sử"
+          multiline
+          onChangeText={setBiography}
+          placeholder="Thông tin, đóng góp hoặc câu chuyện nổi bật"
+          value={biography}
+        />
 
-        <View style={styles.branch}>
-          <View>
-            <AppText variant="label">Chi/nhánh</AppText>
-            <AppText color={colors.textSecondary}>Chi 1 · Đời thứ 7</AppText>
-          </View>
-          <AppText color={colors.brand} variant="label">
-            Thay đổi
-          </AppText>
-        </View>
+        <Field
+          label="Chi/nhánh"
+          onChangeText={setBranch}
+          placeholder="Ví dụ: Chi 1"
+          value={branch}
+        />
 
         <AppButton label="Lưu thành viên" loading={saving} onPress={() => void save()} />
       </ScrollView>
@@ -153,21 +240,86 @@ interface FieldProps {
   onChangeText: (value: string) => void;
   keyboardType?: 'default' | 'number-pad';
   maxLength?: number;
+  multiline?: boolean;
 }
 
-function Field({ label, value, placeholder, onChangeText, keyboardType, maxLength }: FieldProps) {
+function Field({
+  label,
+  value,
+  placeholder,
+  onChangeText,
+  keyboardType,
+  maxLength,
+  multiline,
+}: FieldProps) {
   return (
     <View style={styles.field}>
       <AppText variant="label">{label}</AppText>
       <TextInput
         keyboardType={keyboardType}
         maxLength={maxLength}
+        multiline={multiline}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.textSecondary}
-        style={styles.input}
+        style={[styles.input, multiline && styles.multiline]}
+        textAlignVertical={multiline ? 'top' : 'center'}
         value={value}
       />
+    </View>
+  );
+}
+
+interface ParentSelectorProps {
+  label: string;
+  candidates: Member[];
+  selectedId?: string;
+  onChange: (id?: string) => void;
+}
+
+function ParentSelector({
+  label,
+  candidates,
+  selectedId,
+  onChange,
+}: ParentSelectorProps) {
+  return (
+    <View style={styles.field}>
+      <AppText variant="label">{label}</AppText>
+      <ScrollView
+        contentContainerStyle={styles.parentOptions}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        <Pressable
+          onPress={() => onChange(undefined)}
+          style={[styles.parentChip, !selectedId && styles.parentChipSelected]}
+        >
+          <AppText
+            color={!selectedId ? colors.inverse : colors.textSecondary}
+            variant="caption"
+          >
+            Chưa xác định
+          </AppText>
+        </Pressable>
+        {candidates.map((candidate) => {
+          const selected = selectedId === candidate.id;
+          return (
+            <Pressable
+              key={candidate.id}
+              onPress={() => onChange(candidate.id)}
+              style={[styles.parentChip, selected && styles.parentChipSelected]}
+            >
+              <AppText
+                color={selected ? colors.inverse : colors.textSecondary}
+                variant="caption"
+              >
+                {candidate.fullName}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -199,6 +351,10 @@ const styles = StyleSheet.create({
     height: 52,
     paddingHorizontal: spacing.lg,
   },
+  multiline: {
+    height: 116,
+    paddingTop: spacing.md,
+  },
   genderRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -217,12 +373,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
     borderColor: colors.brand,
   },
-  branch: {
-    alignItems: 'center',
-    backgroundColor: colors.goldSoft,
-    borderRadius: radii.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: spacing.lg,
+  parentOptions: {
+    gap: spacing.sm,
+  },
+  parentChip: {
+    backgroundColor: colors.raised,
+    borderColor: colors.border,
+    borderRadius: radii.round,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  parentChipSelected: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
   },
 });
