@@ -3,6 +3,20 @@
 Ứng dụng quản lý gia phả dành cho Android và iOS, được xây dựng bằng React Native,
 Expo SDK 57 và TypeScript.
 
+## Chức năng hiện có
+
+- Đăng ký, đăng nhập bảo mật, cập nhật hồ sơ và đổi mật khẩu.
+- Tìm cây gia phả, gửi và xét duyệt yêu cầu liên kết hồ sơ.
+- Phả đồ, danh sách, tìm kiếm, lọc và tra cứu quan hệ thành viên.
+- Thêm thành viên với kiểm tra năm sinh, năm mất và quan hệ cha mẹ.
+- Gửi, so sánh, duyệt hoặc từ chối đề xuất chỉnh sửa hồ sơ.
+- Sự kiện, tin tức, album có tìm kiếm và màn hình chi tiết.
+- Trung tâm thông báo và cài đặt từng loại thông báo.
+- Xuất bản sao JSON và khôi phục dữ liệu minh họa.
+
+Phạm vi đã hoàn thiện và các chức năng cần backend được ghi rõ trong
+`KIEM_KE_CHUC_NANG.md`.
+
 ## Chạy trên Android Studio
 
 Yêu cầu: Node.js, Android Studio và một máy ảo Android đã được tạo trong Device

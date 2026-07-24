@@ -14,7 +14,7 @@ Ngày rà soát: 24/07/2026
 - Trung tâm thông báo, đánh dấu đã đọc và đọc tất cả.
 - Cấu hình build Android, iOS và kiểm tra Expo SDK 57.
 
-## Khoảng thiếu sẽ bổ sung trong bản cục bộ
+## Đã bổ sung sau rà soát
 
 - Đổi mật khẩu và cập nhật thông tin tài khoản.
 - Tạo đề xuất chỉnh sửa hồ sơ có dữ liệu cụ thể.
@@ -25,6 +25,17 @@ Ngày rà soát: 24/07/2026
 - Tìm kiếm, lọc nội dung hoạt động.
 - Cài đặt thông báo và tùy chọn ứng dụng.
 - Trạng thái rỗng, xác nhận thao tác và thông báo lỗi rõ ràng.
+- Liên kết tài khoản với hồ sơ, trạng thái chờ duyệt và phê duyệt/từ chối.
+- Lưu mật khẩu, phiên đăng nhập trong Keychain/Android Keystore.
+- Xuất bản sao JSON và khôi phục dữ liệu minh họa có xác nhận.
+
+## Giới hạn còn lại của bản cục bộ
+
+- Vai trò Chủ cây đang được mô phỏng trên cùng thiết bị để kiểm thử quy trình.
+- Album dùng ô minh họa vì chưa có kho lưu trữ ảnh/video từ máy chủ.
+- Nội dung bài viết là dữ liệu minh họa và chưa có trình soạn thảo quản trị.
+- Bản sao JSON có thể xuất ra nhưng chưa có trình nhập và giải quyết xung đột.
+- Lịch tháng và lịch âm đầy đủ cần mô-đun lịch cùng dữ liệu sự kiện từ backend.
 
 ## Chức năng cần backend hoặc dịch vụ bên ngoài
 
