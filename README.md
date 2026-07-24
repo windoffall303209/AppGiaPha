@@ -5,17 +5,45 @@ Expo SDK 57 và TypeScript.
 
 ## Chức năng hiện có
 
-- Đăng ký, đăng nhập bảo mật, cập nhật hồ sơ và đổi mật khẩu.
+- Điều hướng gốc bằng React Navigation, hỗ trợ nút Back và animation trên mobile.
+- Đăng ký, đăng nhập, lưu phiên JWT bảo mật, cập nhật hồ sơ và đổi mật khẩu.
+- Nhiều gia phả, nhiều người dùng và phân quyền OWNER/EDITOR/VIEWER.
 - Tìm cây gia phả, gửi và xét duyệt yêu cầu liên kết hồ sơ.
-- Phả đồ, danh sách, tìm kiếm, lọc và tra cứu quan hệ thành viên.
+- Phả đồ tự tính bố cục theo thế hệ, danh sách, tìm kiếm và tra cứu quan hệ.
 - Thêm thành viên với kiểm tra năm sinh, năm mất và quan hệ cha mẹ.
 - Gửi, so sánh, duyệt hoặc từ chối đề xuất chỉnh sửa hồ sơ.
 - Sự kiện, tin tức, album có tìm kiếm và màn hình chi tiết.
+- Chọn và tải ảnh đại diện, ảnh hoặc video album lên Supabase Storage.
 - Trung tâm thông báo và cài đặt từng loại thông báo.
-- Xuất bản sao JSON và khôi phục dữ liệu minh họa.
+- Đồng bộ dữ liệu với PostgreSQL qua Supabase và bảo vệ bằng Row Level Security.
 
-Phạm vi đã hoàn thiện và các chức năng cần backend được ghi rõ trong
-`KIEM_KE_CHUC_NANG.md`.
+## Cấu hình backend Supabase
+
+Ứng dụng không còn dùng AsyncStorage làm cơ sở dữ liệu nghiệp vụ. Trước khi chạy,
+hãy tạo một dự án Supabase rồi sao chép tệp môi trường:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Điền `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` trong
+`.env`. Không đưa service-role key vào ứng dụng mobile.
+
+Áp dụng lần lượt các migration trong `supabase/migrations` bằng Supabase CLI:
+
+```powershell
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+```
+
+Các migration tạo bảng, khóa ngoại, hàm nghiệp vụ, chính sách RLS và hai bucket
+`avatars`, `family-media`. Với màn hình đăng ký chỉ dùng tên đăng nhập hiện tại,
+hãy tắt xác nhận email trong Supabase Auth. Khi bổ sung email thật, nên bật lại
+xác nhận email trước khi phát hành production.
+
+Sau khi đổi cấu hình plugin native như quyền truy cập thư viện ảnh, chạy lại
+prebuild hoặc tạo EAS build mới.
 
 ## Chạy trên Android Studio
 
@@ -78,9 +106,11 @@ npm run build:android
 Hồ sơ `development` và `preview` trong `eas.json` tạo APK Android để cài thử.
 Hồ sơ `production` tạo Android App Bundle và bản iOS dùng để phát hành.
 
-## Tài khoản thử nghiệm
+## Phân quyền
 
-Tài khoản có sẵn là `namvu`, mật khẩu `123456`. Người dùng cũng có thể chọn
-**Tạo tài khoản** trên màn hình đăng nhập để đăng ký bằng username và mật khẩu.
-Tài khoản, phiên đăng nhập, thông báo và thành viên được thêm mới đều được lưu
-cục bộ trên thiết bị.
+- `OWNER`: quản trị gia phả, duyệt/từ chối yêu cầu và thêm thành viên.
+- `EDITOR`: thêm và chỉnh sửa thành viên nhưng không được duyệt yêu cầu quản trị.
+- `VIEWER`: chỉ xem dữ liệu.
+
+UI chỉ hiển thị thao tác hợp lệ, đồng thời RLS và các hàm PostgreSQL tiếp tục kiểm
+tra quyền ở máy chủ. Không được xem việc ẩn nút trên UI là lớp bảo mật duy nhất.
