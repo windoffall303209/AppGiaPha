@@ -1,38 +1,32 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
-import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
-import { initialNotifications, members as initialMembers } from '../data/mockData';
+import {
+  backendService,
+  WorkspaceData,
+} from '../services/backendService';
+import {
+  isSupabaseConfigured,
+  supabase,
+} from '../services/supabaseClient';
 import {
   AppNotification,
+  Family,
   FamilyLinkRequest,
   Member,
   MemberEditProposal,
   UserProfile,
 } from '../types';
 
-const AUTH_STORAGE_KEY = '@gia-pha-viet/authenticated';
-const ACCOUNT_STORAGE_KEY = '@gia-pha-viet/accounts';
-const CURRENT_USERNAME_STORAGE_KEY = '@gia-pha-viet/current-username';
-const AUTH_SECURE_KEY = 'gia-pha-viet.authenticated';
-const ACCOUNT_SECURE_KEY = 'gia-pha-viet.accounts';
-const CURRENT_USERNAME_SECURE_KEY = 'gia-pha-viet.current-username';
-const NOTIFICATION_STORAGE_KEY = '@gia-pha-viet/notifications';
-const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
-const PROPOSAL_STORAGE_KEY = '@gia-pha-viet/member-edit-proposals';
-const NOTIFICATION_PREFERENCE_STORAGE_KEY =
-  '@gia-pha-viet/notification-preferences';
-const LINK_REQUEST_STORAGE_KEY = '@gia-pha-viet/family-link-requests';
-
-interface LocalAccount {
-  username: string;
-  password: string;
-  profile?: UserProfile;
-  linkedMemberId?: string;
-}
-
-type RegisterResult = 'success' | 'duplicate' | 'invalid';
-type ChangePasswordResult = 'success' | 'wrong-password' | 'invalid';
+export type RegisterResult = 'success' | 'duplicate' | 'invalid';
+export type ChangePasswordResult = 'success' | 'wrong-password' | 'invalid';
 
 export interface NotificationPreferences {
   events: boolean;
@@ -48,41 +42,22 @@ const defaultNotificationPreferences: NotificationPreferences = {
   sound: true,
 };
 
-async function readSecureValueWithMigration(
-  secureKey: string,
-  legacyStorageKey: string,
-) {
-  const secureValue = await SecureStore.getItemAsync(secureKey);
-  if (secureValue !== null) {
-    return secureValue;
-  }
-  const legacyValue = await AsyncStorage.getItem(legacyStorageKey);
-  if (legacyValue !== null) {
-    await SecureStore.setItemAsync(secureKey, legacyValue);
-    await AsyncStorage.removeItem(legacyStorageKey);
-  }
-  return legacyValue;
-}
-
-const demoAccount: LocalAccount = {
-  username: 'namvu',
-  password: '123456',
-  profile: {
-    fullName: 'Nam Vũ',
-    nickname: 'Nam',
-    gender: 'male',
-    birthYear: 1994,
-    hometown: 'Hà Nội',
-    role: 'OWNER',
-  },
-  linkedMemberId: 'nam',
+const emptyProfile: UserProfile = {
+  fullName: '',
+  nickname: '',
+  hometown: '',
+  role: 'VIEWER',
 };
 
 interface AppContextValue {
   hydrated: boolean;
   authenticated: boolean;
+  backendReady: boolean;
+  backendError?: string;
+  currentUserId?: string;
   currentUsername: string;
   currentProfile: UserProfile;
+  activeFamily?: Family;
   notifications: AppNotification[];
   familyMembers: Member[];
   memberEditProposals: MemberEditProposal[];
@@ -90,6 +65,8 @@ interface AppContextValue {
   currentLinkedMemberId?: string;
   notificationPreferences: NotificationPreferences;
   unreadCount: number;
+  canAddMember: boolean;
+  canReviewRequests: boolean;
   login: (username: string, password: string) => Promise<boolean>;
   register: (
     username: string,
@@ -103,10 +80,11 @@ interface AppContextValue {
   ) => Promise<ChangePasswordResult>;
   updateProfile: (profile: UserProfile) => Promise<void>;
   logout: () => Promise<void>;
+  refreshData: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   addNotification: (notification: AppNotification) => Promise<void>;
-  addMember: (member: Member) => Promise<void>;
+  addMember: (member: Member) => Promise<Member>;
   createMemberEditProposal: (proposal: MemberEditProposal) => Promise<void>;
   approveMemberEditProposal: (id: string) => Promise<void>;
   rejectMemberEditProposal: (id: string) => Promise<void>;
@@ -117,142 +95,107 @@ interface AppContextValue {
   approveFamilyLinkRequest: (id: string) => Promise<void>;
   rejectFamilyLinkRequest: (id: string) => Promise<void>;
   unlinkCurrentAccount: () => Promise<void>;
-  resetLocalFamilyData: () => Promise<void>;
+  searchFamilies: (query: string) => Promise<Family[]>;
+  listFamilyCandidates: (familyId: string) => Promise<Member[]>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Không thể kết nối máy chủ.';
+}
+
 export function AppProvider({ children }: PropsWithChildren) {
   const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [accounts, setAccounts] = useState<LocalAccount[]>([demoAccount]);
-  const [currentUsername, setCurrentUsername] = useState('');
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [familyMembers, setFamilyMembers] = useState(initialMembers);
-  const [memberEditProposals, setMemberEditProposals] = useState<
-    MemberEditProposal[]
-  >([]);
-  const [notificationPreferences, setNotificationPreferences] = useState(
-    defaultNotificationPreferences,
-  );
-  const [familyLinkRequests, setFamilyLinkRequests] = useState<
-    FamilyLinkRequest[]
-  >([]);
-  const currentAccount = accounts.find(
-    (account) => account.username === currentUsername,
-  );
-  const currentProfile: UserProfile = currentAccount?.profile ?? {
-    fullName: currentUsername,
-    nickname: '',
-    hometown: '',
-    role: 'VIEWER',
-  };
-  const currentLinkedMemberId = currentAccount?.linkedMemberId;
+  const [backendError, setBackendError] = useState<string>();
+  const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
+
+  const clearWorkspace = useCallback(() => {
+    setWorkspace(null);
+    setAuthenticated(false);
+  }, []);
+
+  const refreshData = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setBackendError(
+        'Ứng dụng chưa được cấu hình Supabase. Hãy khai báo biến môi trường trong tệp .env.',
+      );
+      return;
+    }
+
+    try {
+      const nextWorkspace = await backendService.getWorkspace();
+      setWorkspace(nextWorkspace);
+      setAuthenticated(Boolean(nextWorkspace));
+      setBackendError(undefined);
+    } catch (error) {
+      setBackendError(errorMessage(error));
+      throw error;
+    }
+  }, []);
 
   useEffect(() => {
+    let mounted = true;
+
     const hydrate = async () => {
+      if (!isSupabaseConfigured || !supabase) {
+        if (mounted) {
+          setBackendError(
+            'Thiếu cấu hình Supabase. Sao chép .env.example thành .env và điền URL cùng Publishable Key.',
+          );
+          setHydrated(true);
+        }
+        return;
+      }
+
       try {
-        const [
-          storedAuth,
-          storedAccounts,
-          storedCurrentUsername,
-          storedNotifications,
-          storedMembers,
-          storedProposals,
-          storedNotificationPreferences,
-          storedLinkRequests,
-        ] = await Promise.all([
-          readSecureValueWithMigration(AUTH_SECURE_KEY, AUTH_STORAGE_KEY),
-          readSecureValueWithMigration(ACCOUNT_SECURE_KEY, ACCOUNT_STORAGE_KEY),
-          readSecureValueWithMigration(
-            CURRENT_USERNAME_SECURE_KEY,
-            CURRENT_USERNAME_STORAGE_KEY,
-          ),
-          AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
-          AsyncStorage.getItem(MEMBER_STORAGE_KEY),
-          AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
-          AsyncStorage.getItem(NOTIFICATION_PREFERENCE_STORAGE_KEY),
-          AsyncStorage.getItem(LINK_REQUEST_STORAGE_KEY),
-        ]);
-        setAuthenticated(storedAuth === 'true');
-        setCurrentUsername(
-          storedCurrentUsername ??
-            (storedAuth === 'true' ? demoAccount.username : ''),
-        );
-        if (storedAccounts) {
-          const parsedAccounts = JSON.parse(storedAccounts) as LocalAccount[];
-          setAccounts(
-            parsedAccounts.some((account) => account.username === demoAccount.username)
-              ? parsedAccounts.map((account) =>
-                  account.username === demoAccount.username
-                    ? {
-                        ...demoAccount,
-                        ...account,
-                        profile: account.profile ?? demoAccount.profile,
-                        linkedMemberId:
-                          account.linkedMemberId ?? demoAccount.linkedMemberId,
-                      }
-                    : account,
-                )
-              : [demoAccount, ...parsedAccounts],
-          );
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session) {
+          const nextWorkspace = await backendService.getWorkspace();
+          if (mounted) {
+            setWorkspace(nextWorkspace);
+            setAuthenticated(Boolean(nextWorkspace));
+          }
         }
-        if (storedNotifications) {
-          setNotifications(JSON.parse(storedNotifications) as AppNotification[]);
+      } catch (error) {
+        if (mounted) {
+          setBackendError(errorMessage(error));
+          clearWorkspace();
         }
-        if (storedMembers) {
-          setFamilyMembers(JSON.parse(storedMembers) as Member[]);
-        }
-        if (storedProposals) {
-          setMemberEditProposals(
-            JSON.parse(storedProposals) as MemberEditProposal[],
-          );
-        }
-        if (storedNotificationPreferences) {
-          setNotificationPreferences(
-            JSON.parse(storedNotificationPreferences) as NotificationPreferences,
-          );
-        }
-        if (storedLinkRequests) {
-          setFamilyLinkRequests(
-            JSON.parse(storedLinkRequests) as FamilyLinkRequest[],
-          );
-        }
-      } catch {
-        setAuthenticated(false);
-        setAccounts([demoAccount]);
-        setCurrentUsername('');
-        setNotifications(initialNotifications);
-        setFamilyMembers(initialMembers);
-        setMemberEditProposals([]);
-        setNotificationPreferences(defaultNotificationPreferences);
-        setFamilyLinkRequests([]);
       } finally {
-        setHydrated(true);
+        if (mounted) setHydrated(true);
       }
     };
 
     void hydrate();
-  }, []);
+    const { data: authListener } = supabase?.auth.onAuthStateChange(
+      (event, session) => {
+        if (!mounted) return;
+        if (event === 'SIGNED_OUT' || !session) {
+          clearWorkspace();
+        } else {
+          setAuthenticated(true);
+        }
+      },
+    ) ?? { data: { subscription: undefined } };
+
+    return () => {
+      mounted = false;
+      authListener.subscription?.unsubscribe();
+    };
+  }, [clearWorkspace]);
 
   const login = async (username: string, password: string) => {
-    const normalizedUsername = username.trim().toLowerCase();
-    const accountExists = accounts.some(
-      (account) =>
-        account.username.toLowerCase() === normalizedUsername &&
-        account.password === password,
-    );
-    if (!accountExists) {
+    try {
+      const success = await backendService.login(username, password);
+      if (success) await refreshData();
+      return success;
+    } catch (error) {
+      setBackendError(errorMessage(error));
       return false;
     }
-
-    await Promise.all([
-      SecureStore.setItemAsync(AUTH_SECURE_KEY, 'true'),
-      SecureStore.setItemAsync(CURRENT_USERNAME_SECURE_KEY, normalizedUsername),
-    ]);
-    setCurrentUsername(normalizedUsername);
-    setAuthenticated(true);
-    return true;
   };
 
   const register = async (
@@ -269,24 +212,18 @@ export function AppProvider({ children }: PropsWithChildren) {
     ) {
       return 'invalid';
     }
-    if (
-      accounts.some(
-        (account) => account.username.toLowerCase() === normalizedUsername,
-      )
-    ) {
-      return 'duplicate';
-    }
 
-    const nextAccounts = [...accounts, { username: normalizedUsername, password }];
-    await Promise.all([
-      SecureStore.setItemAsync(ACCOUNT_SECURE_KEY, JSON.stringify(nextAccounts)),
-      SecureStore.setItemAsync(AUTH_SECURE_KEY, 'true'),
-      SecureStore.setItemAsync(CURRENT_USERNAME_SECURE_KEY, normalizedUsername),
-    ]);
-    setAccounts(nextAccounts);
-    setCurrentUsername(normalizedUsername);
-    setAuthenticated(true);
-    return 'success';
+    try {
+      const result = await backendService.register(
+        normalizedUsername,
+        password,
+      );
+      if (result === 'success') await refreshData();
+      return result;
+    } catch (error) {
+      setBackendError(errorMessage(error));
+      return 'invalid';
+    }
   };
 
   const changePassword = async (
@@ -294,315 +231,176 @@ export function AppProvider({ children }: PropsWithChildren) {
     newPassword: string,
     passwordConfirmation: string,
   ): Promise<ChangePasswordResult> => {
-    const accountIndex = accounts.findIndex(
-      (account) => account.username === currentUsername,
-    );
-    if (accountIndex < 0 || accounts[accountIndex].password !== currentPassword) {
-      return 'wrong-password';
-    }
     if (newPassword.length < 6 || newPassword !== passwordConfirmation) {
       return 'invalid';
     }
-
-    const nextAccounts = accounts.map((account, index) =>
-      index === accountIndex ? { ...account, password: newPassword } : account,
-    );
-    setAccounts(nextAccounts);
-    await SecureStore.setItemAsync(
-      ACCOUNT_SECURE_KEY,
-      JSON.stringify(nextAccounts),
-    );
-    return 'success';
+    try {
+      return await backendService.changePassword(
+        currentPassword,
+        newPassword,
+      );
+    } catch (error) {
+      setBackendError(errorMessage(error));
+      return 'invalid';
+    }
   };
 
   const updateProfile = async (profile: UserProfile) => {
-    const nextAccounts = accounts.map((account) =>
-      account.username === currentUsername ? { ...account, profile } : account,
-    );
-    setAccounts(nextAccounts);
-    await SecureStore.setItemAsync(
-      ACCOUNT_SECURE_KEY,
-      JSON.stringify(nextAccounts),
-    );
+    await backendService.updateProfile(profile);
+    await refreshData();
   };
 
   const logout = async () => {
-    await Promise.all([
-      SecureStore.deleteItemAsync(AUTH_SECURE_KEY),
-      SecureStore.deleteItemAsync(CURRENT_USERNAME_SECURE_KEY),
-    ]);
-    setCurrentUsername('');
-    setAuthenticated(false);
-  };
-
-  const persistNotifications = async (nextNotifications: AppNotification[]) => {
-    setNotifications(nextNotifications);
-    await AsyncStorage.setItem(
-      NOTIFICATION_STORAGE_KEY,
-      JSON.stringify(nextNotifications),
-    );
+    try {
+      await backendService.logout();
+    } finally {
+      clearWorkspace();
+    }
   };
 
   const markAllNotificationsRead = async () => {
-    await persistNotifications(
-      notifications.map((notification) => ({ ...notification, unread: false })),
-    );
+    await backendService.markAllNotificationsRead();
+    await refreshData();
   };
 
   const markNotificationRead = async (id: string) => {
-    await persistNotifications(
-      notifications.map((notification) =>
-        notification.id === id ? { ...notification, unread: false } : notification,
-      ),
-    );
+    await backendService.markNotificationRead(id);
+    await refreshData();
   };
 
   const addNotification = async (notification: AppNotification) => {
-    const preferenceEnabled =
+    const preferences =
+      workspace?.notificationPreferences ?? defaultNotificationPreferences;
+    const enabled =
       notification.type === 'event'
-        ? notificationPreferences.events
+        ? preferences.events
         : notification.type === 'article'
-          ? notificationPreferences.articles
+          ? preferences.articles
           : notification.type === 'member'
-            ? notificationPreferences.memberChanges
+            ? preferences.memberChanges
             : true;
-    if (!preferenceEnabled) {
-      return;
-    }
-    await persistNotifications([notification, ...notifications]);
+    if (!enabled) return;
+    await backendService.addNotification(
+      notification,
+      workspace?.activeFamily?.id,
+    );
+    await refreshData();
+  };
+
+  const requireFamilyId = () => {
+    const familyId = workspace?.activeFamily?.id;
+    if (!familyId) throw new Error('Bạn chưa chọn cây gia phả.');
+    return familyId;
   };
 
   const addMember = async (member: Member) => {
-    const nextMembers = [
-      member,
-      ...familyMembers.map((existingMember) =>
-        existingMember.id === member.fatherId ||
-        existingMember.id === member.motherId
-          ? {
-              ...existingMember,
-              childIds: existingMember.childIds.includes(member.id)
-                ? existingMember.childIds
-                : [...existingMember.childIds, member.id],
-            }
-          : existingMember,
-      ),
-    ];
-    setFamilyMembers(nextMembers);
-    await AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(nextMembers));
-  };
-
-  const persistProposals = async (proposals: MemberEditProposal[]) => {
-    setMemberEditProposals(proposals);
-    await AsyncStorage.setItem(PROPOSAL_STORAGE_KEY, JSON.stringify(proposals));
-  };
-
-  const createMemberEditProposal = async (proposal: MemberEditProposal) => {
-    await persistProposals([proposal, ...memberEditProposals]);
-  };
-
-  const approveMemberEditProposal = async (id: string) => {
-    const proposal = memberEditProposals.find((item) => item.id === id);
-    if (!proposal || proposal.status !== 'pending') {
-      return;
+    if (!workspace || !['OWNER', 'EDITOR'].includes(workspace.profile.role)) {
+      throw new Error('Bạn không có quyền thêm thành viên.');
     }
-    const nextMembers = familyMembers.map((member) =>
-      member.id === proposal.memberId
-        ? { ...member, ...proposal.changes }
-        : member,
-    );
-    const nextProposals = memberEditProposals.map((item) =>
-      item.id === id ? { ...item, status: 'approved' as const } : item,
-    );
-    setFamilyMembers(nextMembers);
-    await Promise.all([
-      AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(nextMembers)),
-      persistProposals(nextProposals),
-      addNotification({
-        id: `proposal-approved-${Date.now()}`,
-        type: 'member',
-        title: 'Đề xuất đã được duyệt',
-        message: `Hồ sơ ${proposal.memberName} đã được cập nhật.`,
-        time: 'Vừa xong',
-        unread: true,
-      }),
-    ]);
+    const created = await backendService.addMember(requireFamilyId(), member);
+    await refreshData();
+    return created;
   };
 
-  const rejectMemberEditProposal = async (id: string) => {
-    const proposal = memberEditProposals.find((item) => item.id === id);
-    if (!proposal || proposal.status !== 'pending') {
-      return;
+  const createMemberEditProposal = async (
+    proposal: MemberEditProposal,
+  ) => {
+    await backendService.createMemberEditProposal(
+      requireFamilyId(),
+      proposal,
+    );
+    await refreshData();
+  };
+
+  const reviewMemberEditProposal = async (id: string, approve: boolean) => {
+    if (workspace?.profile.role !== 'OWNER') {
+      throw new Error('Chỉ Chủ cây được duyệt yêu cầu.');
     }
-    await Promise.all([
-      persistProposals(
-        memberEditProposals.map((item) =>
-          item.id === id ? { ...item, status: 'rejected' as const } : item,
-        ),
-      ),
-      addNotification({
-        id: `proposal-rejected-${Date.now()}`,
-        type: 'member',
-        title: 'Đề xuất chưa được chấp nhận',
-        message: `Đề xuất chỉnh sửa hồ sơ ${proposal.memberName} đã bị từ chối.`,
-        time: 'Vừa xong',
-        unread: true,
-      }),
-    ]);
+    await backendService.reviewMemberEditProposal(id, approve);
+    await refreshData();
   };
 
   const updateNotificationPreferences = async (
     preferences: NotificationPreferences,
   ) => {
-    setNotificationPreferences(preferences);
-    await AsyncStorage.setItem(
-      NOTIFICATION_PREFERENCE_STORAGE_KEY,
-      JSON.stringify(preferences),
-    );
-  };
-
-  const persistLinkRequests = async (requests: FamilyLinkRequest[]) => {
-    setFamilyLinkRequests(requests);
-    await AsyncStorage.setItem(LINK_REQUEST_STORAGE_KEY, JSON.stringify(requests));
+    await backendService.updateNotificationPreferences(preferences);
+    await refreshData();
   };
 
   const createFamilyLinkRequest = async (request: FamilyLinkRequest) => {
-    const nextRequests = [
-      request,
-      ...familyLinkRequests.filter(
-        (item) =>
-          item.username !== request.username || item.status === 'approved',
-      ),
-    ];
-    await Promise.all([
-      persistLinkRequests(nextRequests),
-      addNotification({
-        id: `link-request-${Date.now()}`,
-        type: 'link',
-        title: 'Đã gửi yêu cầu liên kết',
-        message: `Yêu cầu liên kết với hồ sơ ${request.memberName} đang chờ xét duyệt.`,
-        time: 'Vừa xong',
-        unread: true,
-      }),
-    ]);
+    const familyId = request.familyId;
+    if (!familyId) throw new Error('Thiếu thông tin cây gia phả.');
+    await backendService.createFamilyLinkRequest(familyId, request.memberId);
+    await refreshData();
   };
 
-  const approveFamilyLinkRequest = async (id: string) => {
-    const request = familyLinkRequests.find((item) => item.id === id);
-    if (!request || request.status !== 'pending') return;
-    const nextAccounts = accounts.map((account) =>
-      account.username === request.username
-        ? { ...account, linkedMemberId: request.memberId }
-        : account,
-    );
-    const nextRequests = familyLinkRequests.map((item) =>
-      item.id === id ? { ...item, status: 'approved' as const } : item,
-    );
-    setAccounts(nextAccounts);
-    await Promise.all([
-      SecureStore.setItemAsync(ACCOUNT_SECURE_KEY, JSON.stringify(nextAccounts)),
-      persistLinkRequests(nextRequests),
-      addNotification({
-        id: `link-approved-${Date.now()}`,
-        type: 'link',
-        title: 'Yêu cầu liên kết đã được duyệt',
-        message: `${request.username} đã liên kết với hồ sơ ${request.memberName}.`,
-        time: 'Vừa xong',
-        unread: true,
-      }),
-    ]);
-  };
-
-  const rejectFamilyLinkRequest = async (id: string) => {
-    const request = familyLinkRequests.find((item) => item.id === id);
-    if (!request || request.status !== 'pending') return;
-    await Promise.all([
-      persistLinkRequests(
-        familyLinkRequests.map((item) =>
-          item.id === id ? { ...item, status: 'rejected' as const } : item,
-        ),
-      ),
-      addNotification({
-        id: `link-rejected-${Date.now()}`,
-        type: 'link',
-        title: 'Yêu cầu liên kết bị từ chối',
-        message: `Yêu cầu liên kết với ${request.memberName} chưa được chấp nhận.`,
-        time: 'Vừa xong',
-        unread: true,
-      }),
-    ]);
+  const reviewFamilyLinkRequest = async (id: string, approve: boolean) => {
+    if (workspace?.profile.role !== 'OWNER') {
+      throw new Error('Chỉ Chủ cây được duyệt yêu cầu.');
+    }
+    await backendService.reviewFamilyLinkRequest(id, approve);
+    await refreshData();
   };
 
   const unlinkCurrentAccount = async () => {
-    const nextAccounts = accounts.map((account) =>
-      account.username === currentUsername
-        ? { ...account, linkedMemberId: undefined }
-        : account,
-    );
-    setAccounts(nextAccounts);
-    await SecureStore.setItemAsync(
-      ACCOUNT_SECURE_KEY,
-      JSON.stringify(nextAccounts),
-    );
-  };
-
-  const resetLocalFamilyData = async () => {
-    setFamilyMembers(initialMembers);
-    setNotifications(initialNotifications);
-    setMemberEditProposals([]);
-    setFamilyLinkRequests([]);
-    await Promise.all([
-      AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(initialMembers)),
-      AsyncStorage.setItem(
-        NOTIFICATION_STORAGE_KEY,
-        JSON.stringify(initialNotifications),
-      ),
-      AsyncStorage.removeItem(PROPOSAL_STORAGE_KEY),
-      AsyncStorage.removeItem(LINK_REQUEST_STORAGE_KEY),
-    ]);
+    await backendService.unlinkCurrentAccount(requireFamilyId());
+    await refreshData();
   };
 
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
       authenticated,
-      currentUsername,
-      currentProfile,
-      familyMembers,
-      familyLinkRequests,
-      currentLinkedMemberId,
-      memberEditProposals,
-      notificationPreferences,
-      notifications,
-      unreadCount: notifications.filter((notification) => notification.unread).length,
+      backendReady: isSupabaseConfigured,
+      backendError,
+      currentUserId: workspace?.userId,
+      currentUsername: workspace?.username ?? '',
+      currentProfile: workspace?.profile ?? emptyProfile,
+      activeFamily: workspace?.activeFamily,
+      familyMembers: workspace?.members ?? [],
+      familyLinkRequests: workspace?.linkRequests ?? [],
+      currentLinkedMemberId: workspace?.linkedMemberId,
+      memberEditProposals: workspace?.proposals ?? [],
+      notificationPreferences:
+        workspace?.notificationPreferences ?? defaultNotificationPreferences,
+      notifications: workspace?.notifications ?? [],
+      unreadCount:
+        workspace?.notifications.filter((notification) => notification.unread)
+          .length ?? 0,
+      canAddMember: ['OWNER', 'EDITOR'].includes(
+        workspace?.profile.role ?? 'VIEWER',
+      ),
+      canReviewRequests: workspace?.profile.role === 'OWNER',
       login,
       register,
       changePassword,
       updateProfile,
       logout,
+      refreshData,
       markAllNotificationsRead,
       markNotificationRead,
       addNotification,
       addMember,
       createMemberEditProposal,
-      approveMemberEditProposal,
-      rejectMemberEditProposal,
+      approveMemberEditProposal: (id) =>
+        reviewMemberEditProposal(id, true),
+      rejectMemberEditProposal: (id) =>
+        reviewMemberEditProposal(id, false),
       updateNotificationPreferences,
       createFamilyLinkRequest,
-      approveFamilyLinkRequest,
-      rejectFamilyLinkRequest,
+      approveFamilyLinkRequest: (id) =>
+        reviewFamilyLinkRequest(id, true),
+      rejectFamilyLinkRequest: (id) =>
+        reviewFamilyLinkRequest(id, false),
       unlinkCurrentAccount,
-      resetLocalFamilyData,
+      searchFamilies: backendService.searchFamilies,
+      listFamilyCandidates: backendService.listFamilyCandidates,
     }),
     [
-      accounts,
       authenticated,
-      currentUsername,
-      familyMembers,
-      familyLinkRequests,
+      backendError,
       hydrated,
-      memberEditProposals,
-      notificationPreferences,
-      notifications,
+      workspace,
     ],
   );
 

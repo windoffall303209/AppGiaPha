@@ -51,7 +51,7 @@ export function ProfileSettingsScreen({ onBack }: ProfileSettingsScreenProps) {
     setSaving(true);
     await updateProfile(profile);
     setSaving(false);
-    Alert.alert('Đã cập nhật', 'Thông tin tài khoản đã được lưu trên thiết bị.', [
+    Alert.alert('Đã cập nhật', 'Thông tin tài khoản đã được lưu trên máy chủ.', [
       { text: 'Xong', onPress: onBack },
     ]);
   };

@@ -85,7 +85,7 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
     };
 
     setSaving(true);
-    await addMember(member);
+    const createdMember = await addMember(member);
     await addNotification({
       id: `member-added-${Date.now()}`,
       type: 'member',
@@ -95,7 +95,7 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
       unread: true,
     });
     setSaving(false);
-    onCreated(member);
+    onCreated(createdMember);
   };
 
   return (

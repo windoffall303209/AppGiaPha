@@ -17,7 +17,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
     familyMembers,
     memberEditProposals,
     notifications,
-    resetLocalFamilyData,
+    refreshData,
   } = useApp();
 
   const exportData = () =>
@@ -38,18 +38,17 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
       ),
     });
 
-  const resetData = () => {
+  const synchronizeData = () => {
     Alert.alert(
-      'Khôi phục dữ liệu mẫu?',
-      'Thành viên đã thêm, yêu cầu và thông báo hiện tại trên thiết bị sẽ bị thay thế. Tài khoản vẫn được giữ lại.',
+      'Đồng bộ dữ liệu?',
+      'Ứng dụng sẽ tải lại thành viên, yêu cầu và thông báo mới nhất từ máy chủ.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
-          text: 'Khôi phục',
-          style: 'destructive',
+          text: 'Đồng bộ',
           onPress: async () => {
-            await resetLocalFamilyData();
-            Alert.alert('Đã khôi phục', 'Dữ liệu mẫu ban đầu đã được nạp lại.');
+            await refreshData();
+            Alert.alert('Đã đồng bộ', 'Dữ liệu mới nhất đã được tải về.');
           },
         },
       ],
@@ -63,7 +62,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
         <View style={styles.summary}>
           <Ionicons color={colors.brand} name="server-outline" size={28} />
           <View style={styles.summaryCopy}>
-            <AppText variant="title">Dữ liệu trên thiết bị</AppText>
+            <AppText variant="title">Dữ liệu trên máy chủ</AppText>
             <AppText color={colors.textSecondary}>
               {familyMembers.length} thành viên · {memberEditProposals.length} yêu cầu
             </AppText>
@@ -78,11 +77,10 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
             onPress={() => void exportData()}
           />
           <DataAction
-            description="Đưa thành viên, yêu cầu và thông báo về dữ liệu minh họa ban đầu."
-            destructive
+            description="Tải lại thành viên, yêu cầu và thông báo mới nhất từ Supabase."
             icon="refresh-outline"
-            label="Khôi phục dữ liệu mẫu"
-            onPress={resetData}
+            label="Đồng bộ dữ liệu"
+            onPress={synchronizeData}
           />
         </View>
 

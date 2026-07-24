@@ -7,7 +7,7 @@ import {
   MemberEditProposal,
   UserProfile,
 } from '../types';
-import { NotificationPreferences } from '../state/AppContext';
+import type { NotificationPreferences } from '../state/AppContext';
 import { requireSupabase } from './supabaseClient';
 
 export interface WorkspaceData {
