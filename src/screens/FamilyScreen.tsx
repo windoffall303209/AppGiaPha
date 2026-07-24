@@ -14,6 +14,10 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { SegmentedTabs } from '../components/SegmentedTabs';
 import { colors, fonts, radii, shadow, spacing } from '../theme/tokens';
 import { Member } from '../types';
+import {
+  calculateFamilyTreeLayout,
+  FamilyTreeConnectorSegment,
+} from '../utils/familyTreeLayout';
 
 type FamilyView = 'tree' | 'members';
 type MemberFilter = 'all' | 'male' | 'female' | 'deceased' | 'inLaw';
@@ -100,20 +104,34 @@ function FamilyTree({
   'familyMembers' | 'onOpenMember' | 'onOpenRelationshipFinder'
 >) {
   const [zoom, setZoom] = useState(1);
-
-  const findMember = (id: string) =>
-    familyMembers.find((member) => member.id === id)!;
+  const treeLayout = useMemo(
+    () => calculateFamilyTreeLayout(familyMembers),
+    [familyMembers],
+  );
+  const rootMember = familyMembers.find(
+    (member) => member.id === treeLayout.rootIds[0],
+  );
+  const generationLabel =
+    treeLayout.minGeneration === undefined
+      ? 'CHƯA CÓ DỮ LIỆU'
+      : treeLayout.minGeneration === treeLayout.maxGeneration
+        ? `ĐỜI THỨ ${treeLayout.minGeneration}`
+        : `ĐỜI THỨ ${treeLayout.minGeneration}–${treeLayout.maxGeneration}`;
 
   return (
     <View style={styles.treeContainer}>
       <View style={styles.branchRow}>
         <Pressable style={styles.branchSelector}>
-          <AppText variant="bodyMedium">Chi 1 · Nguyễn Văn An</AppText>
+          <AppText numberOfLines={1} variant="bodyMedium">
+            {rootMember
+              ? `${rootMember.branch} · ${rootMember.fullName}`
+              : 'Chưa có thành viên'}
+          </AppText>
           <Ionicons color={colors.textSecondary} name="chevron-down" size={18} />
         </Pressable>
         <View style={styles.generationBadge}>
           <AppText color={colors.brand} variant="caption">
-            ĐỜI THỨ 4–6
+            {generationLabel}
           </AppText>
         </View>
         <Pressable
@@ -132,33 +150,45 @@ function FamilyTree({
       >
         <ScrollView showsVerticalScrollIndicator={false}>
           <View
-            style={[
-              styles.treeCanvas,
-              { transform: [{ scale: zoom }] },
-            ]}
+            style={{
+              height: treeLayout.height * zoom,
+              width: treeLayout.width * zoom,
+            }}
           >
-            <Connector left={299} top={118} vertical length={56} />
-            <Connector left={120} top={172} length={360} />
-            <Connector left={120} top={172} vertical length={44} />
-            <Connector left={299} top={172} vertical length={44} />
-            <Connector left={478} top={172} vertical length={44} />
-            <Connector left={299} top={302} vertical length={58} />
-            <Connector left={205} top={358} length={190} />
-            <Connector left={205} top={358} vertical length={44} />
-            <Connector left={393} top={358} vertical length={44} />
-
-            <TreePerson
-              member={findMember('an')}
-              onPress={onOpenMember}
-              selected
-              x={236}
-              y={32}
-            />
-            <TreePerson member={findMember('minh')} onPress={onOpenMember} x={56} y={216} />
-            <TreePerson member={findMember('cuong')} onPress={onOpenMember} x={236} y={216} />
-            <TreePerson member={findMember('dung')} onPress={onOpenMember} x={416} y={216} />
-            <TreePerson member={findMember('nam')} onPress={onOpenMember} x={141} y={402} />
-            <TreePerson member={findMember('mai')} onPress={onOpenMember} x={331} y={402} />
+            <View
+              style={[
+                styles.treeCanvas,
+                {
+                  height: treeLayout.height,
+                  transform: [{ scale: zoom }],
+                  width: treeLayout.width,
+                },
+              ]}
+            >
+              {treeLayout.connectors.map((segment) => (
+                <Connector key={segment.id} segment={segment} />
+              ))}
+              {treeLayout.nodes.map((node) => (
+                <TreePerson
+                  key={node.member.id}
+                  member={node.member}
+                  onPress={onOpenMember}
+                  selected={node.member.id === treeLayout.rootIds[0]}
+                  x={node.x}
+                  y={node.y}
+                />
+              ))}
+              {treeLayout.nodes.length === 0 ? (
+                <View style={styles.emptyTree}>
+                  <Ionicons
+                    color={colors.gold}
+                    name="git-network-outline"
+                    size={42}
+                  />
+                  <AppText variant="title">Chưa có dữ liệu phả đồ</AppText>
+                </View>
+              ) : null}
+            </View>
           </View>
         </ScrollView>
       </ScrollView>
@@ -173,7 +203,7 @@ function FamilyTree({
         </Pressable>
         <Pressable
           accessibilityLabel="Thu nhỏ phả đồ"
-          onPress={() => setZoom((current) => Math.max(0.8, current - 0.1))}
+          onPress={() => setZoom((current) => Math.max(0.5, current - 0.1))}
           style={styles.zoomButton}
         >
           <Ionicons color={colors.brand} name="remove" size={24} />
@@ -183,23 +213,16 @@ function FamilyTree({
   );
 }
 
-interface ConnectorProps {
-  left: number;
-  top: number;
-  length: number;
-  vertical?: boolean;
-}
-
-function Connector({ left, top, length, vertical = false }: ConnectorProps) {
+function Connector({ segment }: { segment: FamilyTreeConnectorSegment }) {
   return (
     <View
       style={[
         styles.connector,
         {
-          height: vertical ? length : 2,
-          left,
-          top,
-          width: vertical ? 2 : length,
+          height: segment.height,
+          left: segment.x,
+          top: segment.y,
+          width: segment.width,
         },
       ]}
     />
@@ -401,12 +424,10 @@ const styles = StyleSheet.create({
     width: 44,
   },
   treeScroller: {
-    minWidth: 620,
+    paddingBottom: spacing.xl,
   },
   treeCanvas: {
-    height: 570,
     transformOrigin: 'top left',
-    width: 620,
   },
   connector: {
     backgroundColor: colors.gold,
@@ -440,6 +461,14 @@ const styles = StyleSheet.create({
   },
   treeAvatarSelected: {
     backgroundColor: colors.goldSoft,
+  },
+  emptyTree: {
+    alignItems: 'center',
+    gap: spacing.md,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 160,
   },
   zoomControls: {
     bottom: spacing.lg,
