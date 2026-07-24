@@ -110,6 +110,7 @@ interface AppContextValue {
   approveFamilyLinkRequest: (id: string) => Promise<void>;
   rejectFamilyLinkRequest: (id: string) => Promise<void>;
   unlinkCurrentAccount: () => Promise<void>;
+  resetLocalFamilyData: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -533,6 +534,22 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
   };
 
+  const resetLocalFamilyData = async () => {
+    setFamilyMembers(initialMembers);
+    setNotifications(initialNotifications);
+    setMemberEditProposals([]);
+    setFamilyLinkRequests([]);
+    await Promise.all([
+      AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(initialMembers)),
+      AsyncStorage.setItem(
+        NOTIFICATION_STORAGE_KEY,
+        JSON.stringify(initialNotifications),
+      ),
+      AsyncStorage.removeItem(PROPOSAL_STORAGE_KEY),
+      AsyncStorage.removeItem(LINK_REQUEST_STORAGE_KEY),
+    ]);
+  };
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
@@ -563,6 +580,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       approveFamilyLinkRequest,
       rejectFamilyLinkRequest,
       unlinkCurrentAccount,
+      resetLocalFamilyData,
     }),
     [
       accounts,

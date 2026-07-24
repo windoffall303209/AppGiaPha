@@ -21,6 +21,7 @@ import {
 } from '../screens/ActivityDetailScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { FamilyLinkScreen } from '../screens/FamilyLinkScreen';
+import { DataManagementScreen } from '../screens/DataManagementScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -34,7 +35,13 @@ export function MainApp() {
     useState<ActivitySelection | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   const [accountScreen, setAccountScreen] = useState<
-    'profile' | 'security' | 'requests' | 'notifications' | 'family-link' | null
+    | 'profile'
+    | 'security'
+    | 'requests'
+    | 'notifications'
+    | 'family-link'
+    | 'data'
+    | null
   >(null);
   const { familyMembers, unreadCount } = useApp();
 
@@ -120,6 +127,8 @@ export function MainApp() {
           <NotificationSettingsScreen onBack={() => setAccountScreen(null)} />
         ) : accountScreen === 'family-link' ? (
           <FamilyLinkScreen onBack={() => setAccountScreen(null)} />
+        ) : accountScreen === 'data' ? (
+          <DataManagementScreen onBack={() => setAccountScreen(null)} />
         ) : (
           <EditRequestsScreen onBack={() => setAccountScreen(null)} />
         )}
@@ -157,6 +166,7 @@ export function MainApp() {
             onOpenSecurity={() => setAccountScreen('security')}
             onOpenRequests={() => setAccountScreen('requests')}
             onOpenFamilyLink={() => setAccountScreen('family-link')}
+            onOpenData={() => setAccountScreen('data')}
           />
         )}
       </View>

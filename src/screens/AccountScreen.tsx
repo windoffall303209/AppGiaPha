@@ -15,6 +15,7 @@ interface AccountScreenProps {
   onOpenSecurity: () => void;
   onOpenRequests: () => void;
   onOpenFamilyLink: () => void;
+  onOpenData: () => void;
 }
 
 const menuItems = [
@@ -22,6 +23,7 @@ const menuItems = [
   { id: 'requests', icon: 'git-pull-request-outline', label: 'Yêu cầu của tôi' },
   { id: 'notifications', icon: 'notifications-outline', label: 'Cài đặt thông báo' },
   { id: 'security', icon: 'shield-checkmark-outline', label: 'Bảo mật & mật khẩu' },
+  { id: 'data', icon: 'server-outline', label: 'Dữ liệu & sao lưu' },
   { id: 'help', icon: 'help-circle-outline', label: 'Trợ giúp' },
 ] as const;
 
@@ -32,6 +34,7 @@ export function AccountScreen({
   onOpenSecurity,
   onOpenRequests,
   onOpenFamilyLink,
+  onOpenData,
 }: AccountScreenProps) {
   const {
     currentLinkedMemberId,
@@ -55,7 +58,7 @@ export function AccountScreen({
     : currentUsername.slice(0, 2).toUpperCase() || 'TV';
 
   const handleMenuPress = (id: (typeof menuItems)[number]['id']) => {
-    if (id === 'profile' && linkedMember) {
+    if (id === 'profile') {
       onOpenProfile();
       return;
     }
@@ -69,6 +72,10 @@ export function AccountScreen({
     }
     if (id === 'security') {
       onOpenSecurity();
+      return;
+    }
+    if (id === 'data') {
+      onOpenData();
       return;
     }
 
