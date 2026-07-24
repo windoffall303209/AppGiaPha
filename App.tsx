@@ -11,16 +11,15 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AppButton } from './src/components/AppButton';
-import { AppText } from './src/components/AppText';
+import { MainApp } from './src/navigation/MainApp';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { AppProvider, useApp } from './src/state/AppContext';
-import { colors, spacing } from './src/theme/tokens';
+import { colors } from './src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
 function AppContent() {
-  const { authenticated, hydrated, logout } = useApp();
+  const { authenticated, hydrated } = useApp();
 
   if (!hydrated) {
     return (
@@ -34,15 +33,7 @@ function AppContent() {
     return <LoginScreen />;
   }
 
-  return (
-    <View style={styles.placeholder}>
-      <AppText variant="heading1">Gia Phả Việt</AppText>
-      <AppText color={colors.textSecondary} style={styles.placeholderCopy}>
-        Phiên đăng nhập đã được lưu. Các màn hình chính đang được kết nối.
-      </AppText>
-      <AppButton label="Đăng xuất" onPress={() => void logout()} variant="outline" />
-    </View>
-  );
+  return <MainApp />;
 }
 
 export default function App() {
@@ -79,16 +70,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     flex: 1,
     justifyContent: 'center',
-  },
-  placeholder: {
-    alignItems: 'center',
-    backgroundColor: colors.canvas,
-    flex: 1,
-    gap: spacing.xl,
-    justifyContent: 'center',
-    padding: spacing.xxl,
-  },
-  placeholderCopy: {
-    textAlign: 'center',
   },
 });

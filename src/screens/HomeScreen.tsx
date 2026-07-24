@@ -1,0 +1,263 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { AppText } from '../components/AppText';
+import { Avatar } from '../components/Avatar';
+import { EventCard } from '../components/EventCard';
+import { articles, events } from '../data/mockData';
+import { colors, radii, spacing } from '../theme/tokens';
+import { MainTab } from '../types';
+
+interface HomeScreenProps {
+  onNavigate: (tab: MainTab) => void;
+}
+
+export function HomeScreen({ onNavigate }: HomeScreenProps) {
+  const nextEvent = events[0];
+  const latestArticle = articles[0];
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      style={styles.container}
+    >
+      <View style={styles.header}>
+        <Avatar initials="NV" size={42} />
+        <View style={styles.greeting}>
+          <AppText color={colors.textSecondary} variant="caption">
+            Xin chào,
+          </AppText>
+          <AppText variant="title">Nam Vũ</AppText>
+        </View>
+        <Pressable
+          accessibilityLabel="Mở thông báo"
+          onPress={() => onNavigate('notifications')}
+          style={styles.notificationButton}
+        >
+          <Ionicons color={colors.brand} name="notifications-outline" size={21} />
+          <View style={styles.notificationDot} />
+        </Pressable>
+      </View>
+
+      <View style={styles.summary}>
+        <AppText color={colors.goldSoft} variant="label">
+          DÒNG HỌ NGUYỄN
+        </AppText>
+        <AppText color={colors.inverse} variant="heading1">
+          Gia phả quê hương
+        </AppText>
+        <AppText color={colors.goldSoft} variant="caption">
+          Khởi nguồn tại Bắc Ninh · Lập phả năm 1926
+        </AppText>
+        <View style={styles.summaryDivider} />
+        <View style={styles.stats}>
+          {[
+            ['326', 'Thành viên'],
+            ['8', 'Thế hệ'],
+            ['4', 'Chi nhánh'],
+          ].map(([value, label]) => (
+            <View key={label} style={styles.stat}>
+              <AppText color={colors.inverse} variant="heading2">
+                {value}
+              </AppText>
+              <AppText color={colors.goldSoft} variant="caption">
+                {label}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="heading2">Truy cập nhanh</AppText>
+        <View style={styles.quickActions}>
+          <QuickAction
+            icon="git-network-outline"
+            label="Xem phả đồ"
+            onPress={() => onNavigate('family')}
+          />
+          <QuickAction
+            icon="people-outline"
+            label="Thành viên"
+            onPress={() => onNavigate('family')}
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <AppText variant="heading2">Sắp diễn ra</AppText>
+          <Pressable onPress={() => onNavigate('activities')}>
+            <AppText color={colors.brand} variant="label">
+              Xem lịch
+            </AppText>
+          </Pressable>
+        </View>
+        <EventCard event={nextEvent} onPress={() => onNavigate('activities')} />
+      </View>
+
+      <View style={styles.section}>
+        <AppText variant="heading2">Tin mới</AppText>
+        <Pressable
+          onPress={() => onNavigate('activities')}
+          style={({ pressed }) => [styles.article, pressed && styles.pressed]}
+        >
+          <View style={styles.articleMark}>
+            <AppText color={colors.goldSoft} variant="label">
+              TIN
+            </AppText>
+          </View>
+          <View style={styles.articleContent}>
+            <AppText numberOfLines={1} variant="bodyMedium">
+              {latestArticle.title}
+            </AppText>
+            <AppText color={colors.textSecondary} variant="caption">
+              {latestArticle.publishedAt} · Nội bộ
+            </AppText>
+          </View>
+          <Ionicons color={colors.textSecondary} name="chevron-forward" size={19} />
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+interface QuickActionProps {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+}
+
+function QuickAction({ icon, label, onPress }: QuickActionProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}
+    >
+      <View style={styles.quickIcon}>
+        <Ionicons color={colors.brand} name={icon} size={22} />
+      </View>
+      <AppText variant="bodyMedium">{label}</AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.canvas,
+    flex: 1,
+  },
+  content: {
+    gap: spacing.xxl,
+    paddingBottom: spacing.xxxl,
+  },
+  header: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    minHeight: 70,
+    paddingHorizontal: spacing.xl,
+  },
+  greeting: {
+    flex: 1,
+    marginLeft: spacing.md,
+  },
+  notificationButton: {
+    alignItems: 'center',
+    backgroundColor: colors.muted,
+    borderRadius: radii.round,
+    height: 44,
+    justifyContent: 'center',
+    position: 'relative',
+    width: 44,
+  },
+  notificationDot: {
+    backgroundColor: colors.error,
+    borderColor: colors.surface,
+    borderRadius: radii.round,
+    borderWidth: 2,
+    height: 10,
+    position: 'absolute',
+    right: 2,
+    top: 2,
+    width: 10,
+  },
+  summary: {
+    backgroundColor: colors.brand,
+    borderRadius: radii.xl,
+    gap: spacing.xs,
+    marginHorizontal: spacing.lg,
+    padding: spacing.xl,
+  },
+  summaryDivider: {
+    backgroundColor: colors.gold,
+    height: StyleSheet.hairlineWidth,
+    marginVertical: spacing.md,
+    opacity: 0.55,
+  },
+  stats: {
+    flexDirection: 'row',
+  },
+  stat: {
+    flex: 1,
+  },
+  section: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+  },
+  sectionHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  quickActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  quickAction: {
+    alignItems: 'center',
+    backgroundColor: colors.raised,
+    borderRadius: radii.lg,
+    flex: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 76,
+    padding: spacing.md,
+  },
+  quickIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.goldSoft,
+    borderRadius: radii.md,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  article: {
+    alignItems: 'center',
+    backgroundColor: colors.raised,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 72,
+    padding: spacing.sm,
+  },
+  articleMark: {
+    alignItems: 'center',
+    backgroundColor: colors.brand,
+    borderRadius: radii.md,
+    height: 54,
+    justifyContent: 'center',
+    width: 72,
+  },
+  articleContent: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  pressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.99 }],
+  },
+});
+
