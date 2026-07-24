@@ -1,0 +1,282 @@
+﻿Thẻ 1
+Khảo sát và dự kiến triển khai chức năng Website Gia Phả 
+Chức năng nhóm 2 & 3: Khúc Thành
+-     Nhóm 2 – Trang chủ & Thanh điều hướng: (Phân vân nên cho chức năng tra cứu mối quan hệ nhanh ở đâu)
+·     Thanh điều hướng: chứa các chức năng chính dự kiến, là nơi để người dùng điều hướng sang chức năng muốn dùng. Vấn đề là khi cho tất cả cả tính năng lên thanh điều hướng sẽ bị quá dài để dàn hàng ngang. Dự kiến sẽ gom thành 2 dropdown chính là gia phả ( sơ đồ, thành viên) và hoạt động (tin tức, sự kiện, thư viện ảnh) để thu gọn lại. Tích hợp thêm nút chuông thông báo trên thanh. Ngoài ra khi thay đổi tỉ lệ màn hình theo 1 mức nhất định, chuyển từ dạng Navbar sang Sidebar ngăn kéo trượt từ cạnh màn hình để tối ưu trải nghiệm
+·      Trang chủ: Tham khảo từ các trang như hotran.org.vn, giaphadaiviet, dự kiến bố cục trang chủ được trình bày theo đề xuất:
+o   khối Hero Section (màn hình chính) chứa banner lớn với ảnh truyền thống hoặc theo ý muốn, lời tựa của dòng họ. Có thêm một số nút truy cập nhanh có thể tùy chỉnh (hoặc không ?)
+o   Khối Dashboard: nằm dưới Hero Section, chia đều thành 3 cột cân xứng
+-     Nhóm 3 – Quản lí thành viên, sơ đồ gia phả, quản lý yêu cầu chỉnh sửa: dự kiến tạo 2 bảng chính là member và relationship         
+·      Quản lý thành viên: chủ yếu là CRUD. Các trường thông tin dự kiến bao gồm Họ và tên, Ảnh đại diện, Tên gọi khác, Giới tính., Ngày tháng năm sinh. (năm sinh con cần lớn hơn cha mẹ, nhỏ hơn sẽ báo lỗi), Nơi sinh hoặc quê quán, Địa chỉ, Nghề nghiệp hoặc chức danh, Tiểu sử, Đời và chi/nhánh, Cha, mẹ, Vợ hoặc chồng, Danh sách con, Tình trạng hôn nhân, Trạng thái còn sống hoặc đã mất, Ngày mất. (năm mất cần lớn hơn hoặc bằng năm sinh, nhỏ hơn sẽ báo lỗi), Ngày giỗ âm lịch hoặc dương lịch, Ghi chú.
+o   Hiển thị danh sách toàn bộ người trong dòng họ dưới dạng bảng (Data Table). Vấn đề là khi danh sách quá dài, việc tra cứu sẽ rất khó khăn. Dự kiến sẽ áp dụng bộ lọc thông minh (Nam, Nữ, Dâu/Rể, Đã khuất) giúp tra cứu trực quan hơn.
+o   Nhập xuất dữ liệu hàng loạt bằng excel
+·      Sơ đồ gia phả: Trực quan hóa cây phả hệ. Tránh việc sử dụng các thư viện vẽ đồ họa nặng nề (như Canvas) dễ gây giật lag với dòng họ lớn. Dự kiến sẽ tự code giao diện vẽ đường nối bằng HTML/CSS thuần (đệ quy các thẻ danh sách), kết hợp với chức năng thu phóng và kéo thả (Pan & Zoom) như bản đồ Google Maps để mang lại trải nghiệm mượt mà nhất. Có thể trình bày dưới dạng cây, mindmap, bong bóng.
+·      Quản lí yêu cầu chỉnh sửa: Thay vì cho phép ghi đè dữ liệu trực tiếp, dự kiến sẽ xây dựng một luồng phê duyệt: Khi người dùng bấm "Sửa", dữ liệu mới sẽ được lưu thành một bản nháp (Draft/Pending) gửi tới Admin. Quản trị viên khi vào xem sẽ thấy giao diện so sánh sự khác biệt giữa thông tin cũ và thông tin người dùng đề xuất mới, từ đó mới quyết định "Duyệt" (ghi đè vào hệ thống) hay "Từ chối".
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Ảnh demo trang chủ
+  
+
+ 
+ 
+Tài liệu tham khảo chính về cách triển khai: https://github.com/homielab/giapha-os
+
+
+Thẻ 2
+Khảo sát chức năng Website Gia Phả - Sự kiện, Tin tức, Thư viện, Vinh danh
+1. Sự kiện:
+1. Trưởng họ
+Trưởng họ là người có quyền quản lý các sự kiện của dòng họ:
+* Thêm sự kiện: Tạo các sự kiện như ngày giỗ, họp họ, cưới hỏi, lễ mừng thọ, lễ kỷ niệm, khuyến học…
+* Thiết lập thời gian: Nhập ngày, giờ bắt đầu và kết thúc của sự kiện theo lịch âm hoặc lịch dương.
+* Thiết lập chế độ lặp: Sự kiện có thể không lặp lại hoặc lặp lại theo tuần, tháng hoặc năm.
+* Chỉnh sửa sự kiện: Cập nhật tên, loại sự kiện, thời gian, địa điểm và nội dung mô tả.
+* Trưởng họ lựa chọn sự kiện là công khai hoặc nội bộ khi tạo và chỉnh sửa. 
+* Xóa hoặc hủy sự kiện: Xóa sự kiện không còn cần thiết hoặc thông báo hủy khi sự kiện không thể diễn ra.
+* Thiết lập nhắc lịch: Lựa chọn thời điểm gửi thông báo, chẳng hạn trước một số ngày nhất định hoặc đúng thời gian bắt đầu sự kiện.
+* Gửi thông báo: Thông báo cho thành viên khi sự kiện được tạo mới, cập nhật hoặc hủy.
+2. Thành viên dòng họ
+Thành viên không có quyền thêm, sửa hoặc xóa sự kiện, nhưng có thể:
+* Xem danh sách các sự kiện của dòng họ.
+* Xem sự kiện trên giao diện lịch tương tự Google Calendar.
+* Chuyển đổi hoặc theo dõi sự kiện theo cả lịch âm và lịch dương.
+* Xem thông tin chi tiết gồm tên sự kiện, thời gian, địa điểm và nội dung.
+* Xem các sự kiện diễn ra trong hôm nay.
+* Xem danh sách sự kiện trong 30 ngày tiếp theo.
+* Nhận thông báo khi có sự kiện mới.
+* Nhận thông báo khi sự kiện được thay đổi hoặc hủy.
+* Nhận thông báo nhắc trước khi sự kiện diễn ra.
+3. Khách chưa đăng nhập
+* Không được truy cập chức năng quản lý sự kiện.
+* Có thể chỉ được xem những sự kiện được Trưởng họ đặt ở chế độ công khai.
+
+
+(Tham khảo Phả Tuệ - Gia Phả 4.0 ) 
+  
+
+  
+
+2. Tin tức (Bài viết):
+1. Trưởng họ hoặc người được phân quyền
+Trưởng họ hoặc người được cấp quyền quản lý nội dung có thể:
+* Thêm bài viết: Tạo bài viết mới để đăng tải tin tức, thông báo, lịch sử, văn hóa và các hoạt động của dòng họ.
+* Chỉnh sửa bài viết: Cập nhật tiêu đề, mô tả ngắn, ảnh đại diện, nội dung, chuyên mục và phạm vi hiển thị.
+* Lưu bản nháp: Lưu bài viết chưa hoàn thiện mà chưa hiển thị cho thành viên hoặc khách.
+* Đăng bài viết: Chuyển bài viết từ trạng thái Bản nháp sang Đã đăng.
+* Ẩn bài viết: Tạm ngừng hiển thị một bài đã đăng mà không xóa khỏi hệ thống.
+* Đăng lại bài viết: Chuyển bài viết từ trạng thái Đã ẩn về Đã đăng.
+* Xóa bài viết: Xóa bài viết không còn cần thiết hoặc không phù hợp. Hệ thống phải yêu cầu xác nhận trước khi xóa.
+Khi tạo hoặc chỉnh sửa bài viết, người quản lý lựa chọn phạm vi hiển thị:
+* Công khai: Khách chưa đăng nhập cũng có thể xem.
+* Nội bộ: Chỉ người dùng đã đăng nhập, đã liên kết với hồ sơ thành viên và thuộc đúng gia phả mới có thể xem.
+Bài viết có các trạng thái:
+* Bản nháp (DRAFT): Chưa được hiển thị cho người đọc.
+* Đã đăng (PUBLISHED): Được hiển thị cho người dùng có quyền theo phạm vi đã chọn.
+* Đã ẩn (HIDDEN): Tạm thời không được hiển thị cho người đọc.
+Trạng thái xuất bản và phạm vi hiển thị là hai thuộc tính độc lập. Ví dụ, một bài viết PUBLISHED vẫn có thể có phạm vi INTERNAL.
+Khi bài viết được đăng chính thức lần đầu, hệ thống gửi thông báo đến các thành viên thuộc dòng họ. Không gửi thông báo khi:
+* Lưu bản nháp.
+* Chỉnh sửa bài viết.
+* Ẩn bài viết.
+* Đăng lại bài đã từng được xuất bản, nhằm tránh gửi thông báo trùng lặp.
+2. Thành viên dòng họ
+Thành viên không được thêm, sửa, ẩn hoặc xóa bài viết. Thành viên có thể:
+* Xem danh sách các bài viết đã đăng mà mình có quyền truy cập.
+* Xem chi tiết bài viết và hình ảnh đi kèm.
+* Tìm kiếm bài viết theo tiêu đề.
+* Lọc bài viết theo chuyên mục.
+* Sắp xếp bài viết theo thời gian đăng.
+* Xem các bài viết công khai.
+* Xem bài viết nội bộ của gia phả nếu tài khoản đã được liên kết với hồ sơ thành viên.
+* Nhận thông báo khi có bài viết mới được đăng.
+Thành viên không được xem bài viết ở trạng thái Bản nháp hoặc Đã ẩn.
+3. Khách chưa đăng nhập
+Khách chỉ được xem bài viết có đồng thời:
+* Trạng thái PUBLISHED.
+* Phạm vi PUBLIC.
+Khách có thể:
+* Xem danh sách bài viết công khai.
+* Tìm kiếm theo tiêu đề.
+* Lọc theo chuyên mục.
+* Xem chi tiết bài viết công khai.
+Khách không được xem bài viết nội bộ, kể cả khi truy cập trực tiếp bằng đường dẫn.
+Thông tin của bài viết
+Mỗi bài viết gồm:
+* Mã bài viết.
+* Gia phả sở hữu bài viết.
+* Tiêu đề.
+* Mô tả ngắn.
+* Ảnh đại diện.
+* Nội dung.
+* Chuyên mục.
+* Tác giả.
+* Trạng thái: DRAFT, PUBLISHED hoặc HIDDEN.
+* Phạm vi hiển thị: PUBLIC hoặc INTERNAL.
+* Thời gian tạo.
+* Thời gian cập nhật gần nhất.
+* Thời gian đăng lần đầu.
+* Người cập nhật gần nhất, nếu cần theo dõi lịch sử.
+Tác giả, gia phả, thời gian tạo và thời gian cập nhật được hệ thống tự động ghi nhận, không để người dùng tự nhập.
+
+
+(Tham khảo:
+Trang chủ - Gia phả Việt Nam 
+Phả Tuệ - Gia Phả 4.0
+Gia Phả Đại Việt Online – Phần mềm gia phả trực tuyến 
+Trang chủ - Gia phả Việt Nam ) 
+  
+
+3. Thư viện:
+1. Trưởng họ
+Có quyền quản lý album của dòng họ:
+* Tạo album: Nhập tên album, ảnh đại diện và nội dung mô tả.
+* Cập nhật tên, ảnh đại diện và mô tả của album. Việc thay ảnh đại diện không làm thay đổi các tệp ảnh hoặc video đã tải lên trong album. 
+* Xóa album: Xóa những album không còn cần thiết. (Khi xóa album, toàn bộ ảnh và video thuộc album cũng bị xóa. Hệ thống phải hiển thị hộp thoại xác nhận trước khi thực hiện.  )
+* Thêm ảnh và video: Tải lên nhiều ảnh hoặc video vào album đã tạo.
+* Quản lý nội dung: Thêm, sửa mô tả hoặc xóa từng ảnh, video trong album.
+* Thiết lập phạm vi hiển thị:
+   * Công khai: Khách chưa đăng nhập có thể xem.
+   * Nội bộ: Chỉ thành viên thuộc dòng họ mới có thể xem.
+* Ẩn hoặc hiển thị album: Tạm ngừng hiển thị album mà không cần xóa. (Album ở trạng thái Đã ẩn chỉ Trưởng họ/người có quyền quản lý được xem; Thành viên và Khách đều không thấy. )
+* Gửi thông báo: Khi album mới được đăng, hệ thống có thể thông báo cho các thành viên trong dòng họ.
+2. Thành viên dòng họ
+Thành viên không có quyền thêm, sửa hoặc xóa album, nhưng có thể:
+* Thành viên được xem album PUBLIC và INTERNAL của dòng họ; Khách chỉ xem PUBLIC. 
+* Xem thông tin chi tiết của album.
+* Xem ảnh và video trong từng album.
+* Nhấn vào ảnh để xem ở kích thước lớn hơn.
+* Xem mô tả riêng của từng ảnh hoặc video.
+* Nhận thông báo ngay khi có album mới được đăng. (Khi album mới được tạo và hiển thị, hệ thống tự động gửi thông báo cho các thành viên. )
+3. Khách chưa đăng nhập
+Khách không được xem các album nội bộ, nhưng có thể:
+* Xem danh sách album được đặt ở chế độ công khai.
+* Xem thông tin và nội dung ảnh, video trong album công khai.
+* Không có quyền thêm, chỉnh sửa hoặc xóa nội dung.
+Thông tin của album
+Mỗi album bao gồm:
+* Tên album.
+* Ảnh đại diện.
+* Mô tả.
+* Người tạo.
+* Ngày tạo.
+* Trạng thái: Đã hiển thị hoặc Đã ẩn.
+* Phạm vi hiển thị: Công khai hoặc Nội bộ.
+Người tạo và ngày tạo được hệ thống tự động ghi nhận.
+Thông tin của ảnh hoặc video
+Mỗi ảnh hoặc video trong album bao gồm:
+* Tệp ảnh hoặc video.
+* Mô tả riêng.
+* Người tải lên.
+* Ngày tải lên.
+Người tải lên và ngày tải lên được hệ thống tự động ghi nhận.
+Nên quy định loại tệp, kích thước và số lượng tải lên tối đa. (
+Ảnh: JPG, JPEG, PNG, WEBP.
+Video: MP4, WEBM.
+Ảnh tối đa: 10 MB/tệp.
+Video tối đa: 100 MB/tệp.
+Tối đa 20 tệp trong một lần tải lên.
+Hệ thống phải kiểm tra loại tệp, kích thước và số lượng trước khi tải lên; tệp không hợp lệ phải có thông báo lỗi rõ ràng. 
+)
+(Tham khảo:
+Hướng dẫn sử dụng phần mềm gia phả | Gia Phả Đại Việt 
+Trang chủ - Gia phả Việt Nam )
+  
+
+4. Vinh danh:
+(Tạo 1 mục vinh danh riêng trên thanh điều hướng)
+* Hiển thị danh sách các danh nhân tiêu biểu và bài viết vinh danh
+* Trình bày giống phần tin tức/bài viết
+(Tham khảo: Trang chủ - TRANG THÔNG TIN ĐIỆN TỬ CỦA HỘI ĐỒNG HỌ LÊ VIỆT NAM )
+MỚI:
+- Tạo banner chạy trên web thay vì các bài viết vinh danh
+________________
+Khảo sát thêm: Phả đồ, phả hệ và Hồ sơ thành viên
+
+
+(Tham khảo: MyTree - Phần mềm vẽ gia phả online, gia phả số, phả đồ online, tạo gia phả )
+1. Chức năng Tạo cây phả hệ
+Người dùng tạo một cây mới (Đặt tên, Mô tả, Chế độ hiển thị), đặt tên cho dòng họ hoặc gia đình, sau đó thêm người đầu tiên, thường là thủy tổ hoặc người lớn tuổi nhất được biết đến.
+Từ người này, người dùng tiếp tục thêm:
+* Cha mẹ
+* Vợ hoặc chồng
+* Con
+* Các thành viên ở những thế hệ sau
+2. Quản lý thông tin thành viên
+Mỗi người trong cây có một hồ sơ riêng, có thể lưu:
+* Họ tên
+* Giới tính
+* Ngày sinh, ngày mất
+* Ảnh đại diện
+* Tiểu sử, quê quán, nghề nghiệp
+* Cha mẹ, vợ chồng và con cái
+* …
+3. Tự động tạo phả đồ
+Sau khi nhập các mối quan hệ, tự động vẽ cây gia phả.
+Các thành viên cùng thế hệ được xếp gần nhau. Vợ chồng được đặt cạnh nhau và các con được nối phía dưới. Người dùng có thể phóng to, thu nhỏ và di chuyển để xem cây.
+Ngoài dạng sơ đồ, còn có dạng danh sách để dễ tìm kiếm và kiểm tra thông tin.
+4. Chi và nhánh
+Một chi hoặc nhánh thường được xác định từ một người và toàn bộ con cháu của người đó.
+Ví dụ, các con của cụ tổ có thể tạo thành Chi 1, Chi 2 và Chi 3. Khi chọn một người làm gốc nhánh, hệ thống có thể chỉ hiển thị phần cây của người đó và các hậu duệ phía dưới.
+Chức năng này giúp cây lớn dễ xem và dễ quản lý hơn.
+5. Cộng tác và phân quyền
+Ở phần cài đặt cho cây gia phả, Chủ cây có thể mời người khác cùng quản lý gia phả; Chủ cây nhập email ctv, vai trò xem/sửa, giới hạn nhánh (tùy chọn).
+Người được mời có thể được cấp quyền:
+* Chỉ xem
+* Xem và chỉnh sửa
+* Quản lý toàn cây hoặc chỉ một nhánh
+Ví dụ, trưởng Chi 1 chỉ được chỉnh sửa dữ liệu của Chi 1, còn trưởng Chi 2 chỉ quản lý Chi 2.
+6. Nhập & Xuất dữ liệu
+Hỗ trợ nhập dữ liệu từ Excel, phù hợp khi đã có sẵn danh sách thành viên. (Có sẵn mẫu excel để tải về và điền thông tin, sau đó upload lại), chọn chế độ nhập phù hợp (Thêm cây hiện tại/Thay thế toàn bộ/Tạo cây mới)
+Người dùng cũng có thể xuất cây ra các định dạng như:
+* PDF để in
+* PNG hoặc SVG để lưu hình ảnh
+* Excel để quản lý dữ liệu
+* GEDCOM để sao lưu hoặc chuyển sang phần mềm khác
+7. Trình bày
+Người dùng cũng có thể chỉnh font chữ, màu sắc, kích thước ô, khoảng cách, đường nối, ảnh nền, tiêu đề… trước khi xuất hoặc in.
+Thẻ 3
+Nhóm chức năng 1: Tài khoản, Phân quyền, Liên kết cây gia phả và Hồ sơ thành viên 
+
+
+
+
+Tài khoản (Đăng ký, Đăng nhập, Đăng xuất) và thông tin thành viên: 
+Đăng ký tài khoản: Đăng ký tài khoản bằng username, password (tạm thời)
+Đăng nhập: Đăng nhập bằng username, password.
+* Chức năng đổi mật khẩu, quên mật khẩu, đặt lại mật khẩu.
+* Gửi request tạo token tới backend.
+Đăng xuất: Thoát khỏi phiên làm việc hiện tại, xóa dữ liệu phiên (Session/Token) trên trình duyệt để bảo mật thông tin.
+
+
+* Tạo tài khoản chỉ gồm username, password, các thông tin khác sẽ cập nhật khi đăng nhập vào trang gồm:
+   * fullname
+   * giới tính
+   * tuổi/ngày sinh
+   * ngày mất nếu có
+   * biệt danh/tên gọi khác
+   * thế hệ
+   * ….
+Hồ sơ thành viên: mỗi thành viên hiển thị ở phả đồ những thông tin cơ bản(họ tên, năm sinh, mất(nếu có), giới tính. 
+* Có thể xem thông tin chi tiết của các thành viên gồm nhiều thông tin khác như: tiểu sử, …
+Gia Phả Đại Việt Online: Hệ thống xây dựng website gia phả dòng họ chuyên nghiệp 
+Phân quyền
+* Chủ cây (trưởng chi/nhánh): Người tạo ra cây gia phả. Có toàn quyền quản lý cây, thiết lập thông tin chung, mời người tham gia, phân quyền chi tiết cho thành viên khác, duyệt yêu cầu liên kết và xóa cây. 
+* Cộng tác viên (Editor/Contributor): Có quyền chỉnh sửa, thêm mới thông tin thành viên trên toàn cây hoặc bị giới hạn theo nhánh/chi được chỉ định. Không có quyền xóa cây hoặc thay đổi quyền của người khác. 
+* Thành viên chỉ đọc (Viewer): Chỉ được phép xem phả đồ, hồ sơ thành viên, tin tức, sự kiện mà không được sửa đổi bất kỳ dữ liệu nào.
+* Cơ chế phân quyền theo Nhánh/Chi: Áp dụng khi phân quyền cho Cộng tác viên. Chủ cây có thể giới hạn phạm vi tác động của một tài khoản (Ví dụ: Tài khoản A chỉ được thêm/sửa/xóa thành viên thuộc Chi 1, không có quyền can thiệp vào Chi 2). 
+MyTree: Phần mềm hỗ trợ vẽ cây gia phả trực quan, phân quyền theo nhánh/chi và xuất/nhập dữ liệu Excel/GEDCOM 
+Liên kết với cây gia phả:  
+* Gửi yêu cầu tham gia cây: Người dùng tìm kiếm cây gia phả của dòng họ mình (qua mã cây, tên dòng họ hoặc tên người sáng lập) và gửi yêu cầu xin liên kết tài khoản của mình với một nút thành viên (hồ sơ) cụ thể trên cây đó. 
+* Phê duyệt yêu cầu liên kết: Chủ cây nhận được thông báo yêu cầu liên kết từ người dùng. Chủ cây có quyền:
+* Chấp nhận: Tài khoản người dùng đó sẽ chính thức liên kết với hồ sơ thành viên trên cây, họ sẽ xem được các thông tin nội bộ của dòng họ.
+* Từ chối: Hủy yêu cầu liên kết nếu thông tin xác thực không chính xác.
+* Gỡ liên kết: Chủ cây hoặc chính người dùng có thể chủ động hủy liên kết giữa tài khoản và hồ sơ thành viên trên cây gia phả khi không còn sinh hoạt chung hoặc có sai sót. (Tham khảo: Phả Tuệ - Gia Phả 4.0, MyTree)
+Tham khảo: Phả Tuệ - Gia Phả 4.0, MyTree 
+________________
+Giao diện demo
