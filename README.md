@@ -10,6 +10,7 @@ Manager.
 
 ```powershell
 npm install
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npm run run:android
 ```
 
@@ -24,6 +25,16 @@ npm run prebuild:android
 ```
 
 Sau đó chọn **Open** trong Android Studio và mở thư mục `android`.
+
+Nếu muốn lưu cấu hình Android SDK cho những lần mở PowerShell sau:
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+  "ANDROID_HOME",
+  "$env:LOCALAPPDATA\Android\Sdk",
+  "User"
+)
+```
 
 ## Chạy trên iOS
 
