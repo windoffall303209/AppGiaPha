@@ -7,12 +7,13 @@ import {
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { MainApp } from './src/navigation/MainApp';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { RegisterScreen } from './src/screens/RegisterScreen';
 import { AppProvider, useApp } from './src/state/AppContext';
 import { colors } from './src/theme/tokens';
 
@@ -20,6 +21,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function AppContent() {
   const { authenticated, hydrated } = useApp();
+  const [authScreen, setAuthScreen] = useState<'login' | 'register'>('login');
 
   if (!hydrated) {
     return (
@@ -30,7 +32,11 @@ function AppContent() {
   }
 
   if (!authenticated) {
-    return <LoginScreen />;
+    return authScreen === 'login' ? (
+      <LoginScreen onRegister={() => setAuthScreen('register')} />
+    ) : (
+      <RegisterScreen onBackToLogin={() => setAuthScreen('login')} />
+    );
   }
 
   return <MainApp />;

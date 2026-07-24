@@ -25,8 +25,13 @@ export function AccountScreen({
   onNavigateNotifications,
   onOpenMember,
 }: AccountScreenProps) {
-  const { familyMembers, logout } = useApp();
+  const { currentUsername, familyMembers, logout } = useApp();
   const linkedMember = familyMembers.find((member) => member.id === 'nam') ?? familyMembers[0];
+  const isDemoAccount = currentUsername === 'namvu';
+  const displayName = isDemoAccount ? 'Nam Vũ' : currentUsername;
+  const initials = isDemoAccount
+    ? 'NV'
+    : currentUsername.slice(0, 2).toUpperCase() || 'TV';
 
   const handleMenuPress = (id: (typeof menuItems)[number]['id']) => {
     if (id === 'profile' && linkedMember) {
@@ -72,12 +77,12 @@ export function AccountScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.profileCard}>
-          <Avatar initials="NV" inverse size={72} />
+          <Avatar initials={initials} inverse size={72} />
           <View style={styles.profileCopy}>
             <AppText color={colors.inverse} variant="heading2">
-              Nam Vũ
+              {displayName}
             </AppText>
-            <AppText color={colors.goldSoft}>@namvu · Thành viên</AppText>
+            <AppText color={colors.goldSoft}>@{currentUsername} · Thành viên</AppText>
             <View style={styles.linkedBadge}>
               <Ionicons color={colors.goldSoft} name="checkmark-circle" size={16} />
               <AppText color={colors.goldSoft} variant="caption">

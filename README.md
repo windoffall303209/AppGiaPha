@@ -66,5 +66,7 @@ Hồ sơ `production` tạo Android App Bundle và bản iOS dùng để phát h
 
 ## Tài khoản thử nghiệm
 
-Nhập tên đăng nhập bất kỳ và mật khẩu có ít nhất 4 ký tự. Phiên đăng nhập, thông
-báo và thành viên được thêm mới đều được lưu cục bộ trên thiết bị.
+Tài khoản có sẵn là `namvu`, mật khẩu `123456`. Người dùng cũng có thể chọn
+**Tạo tài khoản** trên màn hình đăng nhập để đăng ký bằng username và mật khẩu.
+Tài khoản, phiên đăng nhập, thông báo và thành viên được thêm mới đều được lưu
+cục bộ trên thiết bị.

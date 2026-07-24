@@ -17,7 +17,11 @@ import { AppText } from '../components/AppText';
 import { colors, fonts, radii, spacing } from '../theme/tokens';
 import { useApp } from '../state/AppContext';
 
-export function LoginScreen() {
+interface LoginScreenProps {
+  onRegister: () => void;
+}
+
+export function LoginScreen({ onRegister }: LoginScreenProps) {
   const { login } = useApp();
   const [username, setUsername] = useState('namvu');
   const [password, setPassword] = useState('123456');
@@ -31,7 +35,7 @@ export function LoginScreen() {
     if (!success) {
       Alert.alert(
         'Không thể đăng nhập',
-        'Vui lòng nhập tên đăng nhập và mật khẩu có ít nhất 4 ký tự.',
+        'Tên đăng nhập hoặc mật khẩu không chính xác.',
       );
     }
   };
@@ -133,6 +137,14 @@ export function LoginScreen() {
               </Pressable>
 
               <AppButton label="Đăng nhập" loading={loading} onPress={handleLogin} />
+              <View style={styles.registerRow}>
+                <AppText color={colors.textSecondary}>Chưa có tài khoản?</AppText>
+                <Pressable accessibilityRole="button" onPress={onRegister}>
+                  <AppText color={colors.brand} variant="label">
+                    Tạo tài khoản
+                  </AppText>
+                </Pressable>
+              </View>
             </View>
 
             <AppText color={colors.textSecondary} style={styles.demoHint} variant="caption">
@@ -233,5 +245,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     textAlign: 'center',
   },
+  registerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    justifyContent: 'center',
+  },
 });
-

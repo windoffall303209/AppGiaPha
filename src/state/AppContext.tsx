@@ -5,16 +5,36 @@ import { initialNotifications, members as initialMembers } from '../data/mockDat
 import { AppNotification, Member } from '../types';
 
 const AUTH_STORAGE_KEY = '@gia-pha-viet/authenticated';
+const ACCOUNT_STORAGE_KEY = '@gia-pha-viet/accounts';
+const CURRENT_USERNAME_STORAGE_KEY = '@gia-pha-viet/current-username';
 const NOTIFICATION_STORAGE_KEY = '@gia-pha-viet/notifications';
 const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
+
+interface LocalAccount {
+  username: string;
+  password: string;
+}
+
+type RegisterResult = 'success' | 'duplicate' | 'invalid';
+
+const demoAccount: LocalAccount = {
+  username: 'namvu',
+  password: '123456',
+};
 
 interface AppContextValue {
   hydrated: boolean;
   authenticated: boolean;
+  currentUsername: string;
   notifications: AppNotification[];
   familyMembers: Member[];
   unreadCount: number;
   login: (username: string, password: string) => Promise<boolean>;
+  register: (
+    username: string,
+    password: string,
+    passwordConfirmation: string,
+  ) => Promise<RegisterResult>;
   logout: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
@@ -27,18 +47,40 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 export function AppProvider({ children }: PropsWithChildren) {
   const [hydrated, setHydrated] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [accounts, setAccounts] = useState<LocalAccount[]>([demoAccount]);
+  const [currentUsername, setCurrentUsername] = useState('');
   const [notifications, setNotifications] = useState(initialNotifications);
   const [familyMembers, setFamilyMembers] = useState(initialMembers);
 
   useEffect(() => {
     const hydrate = async () => {
       try {
-        const [storedAuth, storedNotifications, storedMembers] = await Promise.all([
+        const [
+          storedAuth,
+          storedAccounts,
+          storedCurrentUsername,
+          storedNotifications,
+          storedMembers,
+        ] = await Promise.all([
           AsyncStorage.getItem(AUTH_STORAGE_KEY),
+          AsyncStorage.getItem(ACCOUNT_STORAGE_KEY),
+          AsyncStorage.getItem(CURRENT_USERNAME_STORAGE_KEY),
           AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
         ]);
         setAuthenticated(storedAuth === 'true');
+        setCurrentUsername(
+          storedCurrentUsername ??
+            (storedAuth === 'true' ? demoAccount.username : ''),
+        );
+        if (storedAccounts) {
+          const parsedAccounts = JSON.parse(storedAccounts) as LocalAccount[];
+          setAccounts(
+            parsedAccounts.some((account) => account.username === demoAccount.username)
+              ? parsedAccounts
+              : [demoAccount, ...parsedAccounts],
+          );
+        }
         if (storedNotifications) {
           setNotifications(JSON.parse(storedNotifications) as AppNotification[]);
         }
@@ -47,6 +89,8 @@ export function AppProvider({ children }: PropsWithChildren) {
         }
       } catch {
         setAuthenticated(false);
+        setAccounts([demoAccount]);
+        setCurrentUsername('');
         setNotifications(initialNotifications);
         setFamilyMembers(initialMembers);
       } finally {
@@ -58,17 +102,65 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const login = async (username: string, password: string) => {
-    if (!username.trim() || password.trim().length < 4) {
+    const normalizedUsername = username.trim().toLowerCase();
+    const accountExists = accounts.some(
+      (account) =>
+        account.username.toLowerCase() === normalizedUsername &&
+        account.password === password,
+    );
+    if (!accountExists) {
       return false;
     }
 
-    await AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true');
+    await Promise.all([
+      AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true'),
+      AsyncStorage.setItem(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+    ]);
+    setCurrentUsername(normalizedUsername);
     setAuthenticated(true);
     return true;
   };
 
+  const register = async (
+    username: string,
+    password: string,
+    passwordConfirmation: string,
+  ): Promise<RegisterResult> => {
+    const normalizedUsername = username.trim().toLowerCase();
+    if (
+      normalizedUsername.length < 4 ||
+      !/^[a-z0-9._]+$/.test(normalizedUsername) ||
+      password.length < 6 ||
+      password !== passwordConfirmation
+    ) {
+      return 'invalid';
+    }
+    if (
+      accounts.some(
+        (account) => account.username.toLowerCase() === normalizedUsername,
+      )
+    ) {
+      return 'duplicate';
+    }
+
+    const nextAccounts = [...accounts, { username: normalizedUsername, password }];
+    await Promise.all([
+      AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
+      AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true'),
+      AsyncStorage.setItem(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+    ]);
+    setAccounts(nextAccounts);
+    setCurrentUsername(normalizedUsername);
+    setAuthenticated(true);
+    return 'success';
+  };
+
   const logout = async () => {
-    await AsyncStorage.setItem(AUTH_STORAGE_KEY, 'false');
+    await Promise.all([
+      AsyncStorage.removeItem(AUTH_STORAGE_KEY),
+      AsyncStorage.removeItem(CURRENT_USERNAME_STORAGE_KEY),
+    ]);
+    setCurrentUsername('');
     setAuthenticated(false);
   };
 
@@ -108,17 +200,19 @@ export function AppProvider({ children }: PropsWithChildren) {
     () => ({
       hydrated,
       authenticated,
+      currentUsername,
       familyMembers,
       notifications,
       unreadCount: notifications.filter((notification) => notification.unread).length,
       login,
+      register,
       logout,
       markAllNotificationsRead,
       markNotificationRead,
       addNotification,
       addMember,
     }),
-    [authenticated, familyMembers, hydrated, notifications],
+    [accounts, authenticated, currentUsername, familyMembers, hydrated, notifications],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
