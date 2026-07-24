@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../components/AppText';
 import { BottomTabBar } from '../components/BottomTabBar';
 import { AddMemberScreen } from '../screens/AddMemberScreen';
+import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { FamilyScreen } from '../screens/FamilyScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
@@ -61,6 +62,8 @@ export function MainApp() {
             onAddMember={() => setAddingMember(true)}
             onOpenMember={setSelectedMember}
           />
+        ) : activeTab === 'activities' ? (
+          <ActivitiesScreen />
         ) : (
           <View style={styles.placeholder}>
             <AppText variant="heading1">{placeholderTitles[activeTab]}</AppText>
