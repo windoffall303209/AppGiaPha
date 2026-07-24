@@ -13,6 +13,7 @@ interface AccountScreenProps {
   onOpenMember: (member: Member) => void;
   onOpenProfile: () => void;
   onOpenSecurity: () => void;
+  onOpenRequests: () => void;
 }
 
 const menuItems = [
@@ -28,6 +29,7 @@ export function AccountScreen({
   onOpenMember,
   onOpenProfile,
   onOpenSecurity,
+  onOpenRequests,
 }: AccountScreenProps) {
   const { currentProfile, currentUsername, familyMembers, logout } = useApp();
   const linkedMember = familyMembers.find((member) => member.id === 'nam') ?? familyMembers[0];
@@ -46,13 +48,16 @@ export function AccountScreen({
       onNavigateNotifications();
       return;
     }
+    if (id === 'requests') {
+      onOpenRequests();
+      return;
+    }
     if (id === 'security') {
       onOpenSecurity();
       return;
     }
 
     const messages: Partial<Record<(typeof menuItems)[number]['id'], string>> = {
-      requests: 'Bạn chưa có yêu cầu nào đang chờ xử lý.',
       help: 'Vui lòng liên hệ ban quản trị dòng họ khi cần hỗ trợ.',
     };
     Alert.alert(

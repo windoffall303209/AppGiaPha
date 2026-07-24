@@ -2,13 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
 
 import { initialNotifications, members as initialMembers } from '../data/mockData';
-import { AppNotification, Member, UserProfile } from '../types';
+import {
+  AppNotification,
+  Member,
+  MemberEditProposal,
+  UserProfile,
+} from '../types';
 
 const AUTH_STORAGE_KEY = '@gia-pha-viet/authenticated';
 const ACCOUNT_STORAGE_KEY = '@gia-pha-viet/accounts';
 const CURRENT_USERNAME_STORAGE_KEY = '@gia-pha-viet/current-username';
 const NOTIFICATION_STORAGE_KEY = '@gia-pha-viet/notifications';
 const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
+const PROPOSAL_STORAGE_KEY = '@gia-pha-viet/member-edit-proposals';
 
 interface LocalAccount {
   username: string;
@@ -38,6 +44,7 @@ interface AppContextValue {
   currentProfile: UserProfile;
   notifications: AppNotification[];
   familyMembers: Member[];
+  memberEditProposals: MemberEditProposal[];
   unreadCount: number;
   login: (username: string, password: string) => Promise<boolean>;
   register: (
@@ -56,6 +63,9 @@ interface AppContextValue {
   markNotificationRead: (id: string) => Promise<void>;
   addNotification: (notification: AppNotification) => Promise<void>;
   addMember: (member: Member) => Promise<void>;
+  createMemberEditProposal: (proposal: MemberEditProposal) => Promise<void>;
+  approveMemberEditProposal: (id: string) => Promise<void>;
+  rejectMemberEditProposal: (id: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -67,6 +77,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [currentUsername, setCurrentUsername] = useState('');
   const [notifications, setNotifications] = useState(initialNotifications);
   const [familyMembers, setFamilyMembers] = useState(initialMembers);
+  const [memberEditProposals, setMemberEditProposals] = useState<
+    MemberEditProposal[]
+  >([]);
   const currentAccount = accounts.find(
     (account) => account.username === currentUsername,
   );
@@ -85,12 +98,14 @@ export function AppProvider({ children }: PropsWithChildren) {
           storedCurrentUsername,
           storedNotifications,
           storedMembers,
+          storedProposals,
         ] = await Promise.all([
           AsyncStorage.getItem(AUTH_STORAGE_KEY),
           AsyncStorage.getItem(ACCOUNT_STORAGE_KEY),
           AsyncStorage.getItem(CURRENT_USERNAME_STORAGE_KEY),
           AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
+          AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
         ]);
         setAuthenticated(storedAuth === 'true');
         setCurrentUsername(
@@ -111,12 +126,18 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (storedMembers) {
           setFamilyMembers(JSON.parse(storedMembers) as Member[]);
         }
+        if (storedProposals) {
+          setMemberEditProposals(
+            JSON.parse(storedProposals) as MemberEditProposal[],
+          );
+        }
       } catch {
         setAuthenticated(false);
         setAccounts([demoAccount]);
         setCurrentUsername('');
         setNotifications(initialNotifications);
         setFamilyMembers(initialMembers);
+        setMemberEditProposals([]);
       } finally {
         setHydrated(true);
       }
@@ -251,6 +272,65 @@ export function AppProvider({ children }: PropsWithChildren) {
     await AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(nextMembers));
   };
 
+  const persistProposals = async (proposals: MemberEditProposal[]) => {
+    setMemberEditProposals(proposals);
+    await AsyncStorage.setItem(PROPOSAL_STORAGE_KEY, JSON.stringify(proposals));
+  };
+
+  const createMemberEditProposal = async (proposal: MemberEditProposal) => {
+    await persistProposals([proposal, ...memberEditProposals]);
+  };
+
+  const approveMemberEditProposal = async (id: string) => {
+    const proposal = memberEditProposals.find((item) => item.id === id);
+    if (!proposal || proposal.status !== 'pending') {
+      return;
+    }
+    const nextMembers = familyMembers.map((member) =>
+      member.id === proposal.memberId
+        ? { ...member, ...proposal.changes }
+        : member,
+    );
+    const nextProposals = memberEditProposals.map((item) =>
+      item.id === id ? { ...item, status: 'approved' as const } : item,
+    );
+    setFamilyMembers(nextMembers);
+    await Promise.all([
+      AsyncStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(nextMembers)),
+      persistProposals(nextProposals),
+      addNotification({
+        id: `proposal-approved-${Date.now()}`,
+        type: 'member',
+        title: 'Đề xuất đã được duyệt',
+        message: `Hồ sơ ${proposal.memberName} đã được cập nhật.`,
+        time: 'Vừa xong',
+        unread: true,
+      }),
+    ]);
+  };
+
+  const rejectMemberEditProposal = async (id: string) => {
+    const proposal = memberEditProposals.find((item) => item.id === id);
+    if (!proposal || proposal.status !== 'pending') {
+      return;
+    }
+    await Promise.all([
+      persistProposals(
+        memberEditProposals.map((item) =>
+          item.id === id ? { ...item, status: 'rejected' as const } : item,
+        ),
+      ),
+      addNotification({
+        id: `proposal-rejected-${Date.now()}`,
+        type: 'member',
+        title: 'Đề xuất chưa được chấp nhận',
+        message: `Đề xuất chỉnh sửa hồ sơ ${proposal.memberName} đã bị từ chối.`,
+        time: 'Vừa xong',
+        unread: true,
+      }),
+    ]);
+  };
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
@@ -258,6 +338,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       currentUsername,
       currentProfile,
       familyMembers,
+      memberEditProposals,
       notifications,
       unreadCount: notifications.filter((notification) => notification.unread).length,
       login,
@@ -269,8 +350,19 @@ export function AppProvider({ children }: PropsWithChildren) {
       markNotificationRead,
       addNotification,
       addMember,
+      createMemberEditProposal,
+      approveMemberEditProposal,
+      rejectMemberEditProposal,
     }),
-    [accounts, authenticated, currentUsername, familyMembers, hydrated, notifications],
+    [
+      accounts,
+      authenticated,
+      currentUsername,
+      familyMembers,
+      hydrated,
+      memberEditProposals,
+      notifications,
+    ],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

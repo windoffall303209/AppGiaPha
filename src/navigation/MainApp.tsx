@@ -12,6 +12,8 @@ import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
+import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
+import { EditRequestsScreen } from '../screens/EditRequestsScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -19,10 +21,11 @@ import { MainTab, Member } from '../types';
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [addingMember, setAddingMember] = useState(false);
-  const [accountScreen, setAccountScreen] = useState<'profile' | 'security' | null>(
-    null,
-  );
+  const [accountScreen, setAccountScreen] = useState<
+    'profile' | 'security' | 'requests' | null
+  >(null);
   const { familyMembers, unreadCount } = useApp();
 
   if (addingMember) {
@@ -39,12 +42,33 @@ export function MainApp() {
     );
   }
 
+  if (editingMember) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <EditMemberProposalScreen
+          member={editingMember}
+          onBack={() => setEditingMember(null)}
+          onSubmitted={() => {
+            setEditingMember(null);
+            setSelectedMember(null);
+            setActiveTab('account');
+            setAccountScreen('requests');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (selectedMember) {
     return (
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         <MemberDetailScreen
           member={selectedMember}
           onBack={() => setSelectedMember(null)}
+          onEdit={() => {
+            setEditingMember(selectedMember);
+            setSelectedMember(null);
+          }}
         />
       </SafeAreaView>
     );
@@ -55,8 +79,10 @@ export function MainApp() {
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         {accountScreen === 'profile' ? (
           <ProfileSettingsScreen onBack={() => setAccountScreen(null)} />
-        ) : (
+        ) : accountScreen === 'security' ? (
           <ChangePasswordScreen onBack={() => setAccountScreen(null)} />
+        ) : (
+          <EditRequestsScreen onBack={() => setAccountScreen(null)} />
         )}
       </SafeAreaView>
     );
@@ -83,6 +109,7 @@ export function MainApp() {
             onOpenMember={setSelectedMember}
             onOpenProfile={() => setAccountScreen('profile')}
             onOpenSecurity={() => setAccountScreen('security')}
+            onOpenRequests={() => setAccountScreen('requests')}
           />
         )}
       </View>

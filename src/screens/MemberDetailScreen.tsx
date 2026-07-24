@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
@@ -12,10 +12,11 @@ import { Member } from '../types';
 interface MemberDetailScreenProps {
   member: Member;
   onBack: () => void;
+  onEdit: () => void;
 }
 
-export function MemberDetailScreen({ member, onBack }: MemberDetailScreenProps) {
-  const { addNotification, familyMembers } = useApp();
+export function MemberDetailScreen({ member, onBack, onEdit }: MemberDetailScreenProps) {
+  const { familyMembers } = useApp();
   const findName = (id?: string) =>
     id ? familyMembers.find((item) => item.id === id)?.fullName : undefined;
 
@@ -24,21 +25,6 @@ export function MemberDetailScreen({ member, onBack }: MemberDetailScreenProps) 
     ['Mẹ', findName(member.motherId)],
     ['Vợ/chồng', findName(member.spouseId)],
   ].filter((relationship): relationship is [string, string] => Boolean(relationship[1]));
-
-  const sendEditRequest = async () => {
-    await addNotification({
-      id: `edit-${Date.now()}`,
-      type: 'member',
-      title: 'Đã gửi đề xuất chỉnh sửa',
-      message: `Đề xuất cập nhật hồ sơ ${member.fullName} đang chờ chủ cây xét duyệt.`,
-      time: 'Vừa xong',
-      unread: true,
-    });
-    Alert.alert(
-      'Đã gửi đề xuất',
-      'Chủ cây sẽ nhận được thông báo và xem phần thông tin bạn đề xuất.',
-    );
-  };
 
   const rows = [
     ['Ngày sinh', `${member.birthYear}`],
@@ -119,7 +105,7 @@ export function MemberDetailScreen({ member, onBack }: MemberDetailScreenProps) 
         <AppButton
           icon="create-outline"
           label="Đề xuất chỉnh sửa hồ sơ"
-          onPress={() => void sendEditRequest()}
+          onPress={onEdit}
           variant="outline"
         />
         <AppText color={colors.textSecondary} style={styles.note} variant="caption">

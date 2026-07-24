@@ -35,6 +35,28 @@ export interface Member {
   childIds: string[];
 }
 
+export interface MemberEditProposal {
+  id: string;
+  memberId: string;
+  memberName: string;
+  requestedBy: string;
+  createdAt: string;
+  status: 'pending' | 'approved' | 'rejected';
+  changes: Partial<
+    Pick<
+      Member,
+      | 'fullName'
+      | 'birthYear'
+      | 'deathYear'
+      | 'hometown'
+      | 'address'
+      | 'occupation'
+      | 'biography'
+      | 'status'
+    >
+  >;
+}
+
 export interface FamilyEvent {
   id: string;
   title: string;
