@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useState } from 'react';
 
 import { initialNotifications, members as initialMembers } from '../data/mockData';
@@ -40,6 +41,19 @@ const defaultNotificationPreferences: NotificationPreferences = {
   memberChanges: true,
   sound: true,
 };
+
+async function readSecureValueWithMigration(key: string) {
+  const secureValue = await SecureStore.getItemAsync(key);
+  if (secureValue !== null) {
+    return secureValue;
+  }
+  const legacyValue = await AsyncStorage.getItem(key);
+  if (legacyValue !== null) {
+    await SecureStore.setItemAsync(key, legacyValue);
+    await AsyncStorage.removeItem(key);
+  }
+  return legacyValue;
+}
 
 const demoAccount: LocalAccount = {
   username: 'namvu',
@@ -124,9 +138,9 @@ export function AppProvider({ children }: PropsWithChildren) {
           storedProposals,
           storedNotificationPreferences,
         ] = await Promise.all([
-          AsyncStorage.getItem(AUTH_STORAGE_KEY),
-          AsyncStorage.getItem(ACCOUNT_STORAGE_KEY),
-          AsyncStorage.getItem(CURRENT_USERNAME_STORAGE_KEY),
+          readSecureValueWithMigration(AUTH_STORAGE_KEY),
+          readSecureValueWithMigration(ACCOUNT_STORAGE_KEY),
+          readSecureValueWithMigration(CURRENT_USERNAME_STORAGE_KEY),
           AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY),
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
           AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
@@ -189,8 +203,8 @@ export function AppProvider({ children }: PropsWithChildren) {
     }
 
     await Promise.all([
-      AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true'),
-      AsyncStorage.setItem(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+      SecureStore.setItemAsync(AUTH_STORAGE_KEY, 'true'),
+      SecureStore.setItemAsync(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
     ]);
     setCurrentUsername(normalizedUsername);
     setAuthenticated(true);
@@ -221,9 +235,9 @@ export function AppProvider({ children }: PropsWithChildren) {
 
     const nextAccounts = [...accounts, { username: normalizedUsername, password }];
     await Promise.all([
-      AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
-      AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true'),
-      AsyncStorage.setItem(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
+      SecureStore.setItemAsync(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
+      SecureStore.setItemAsync(AUTH_STORAGE_KEY, 'true'),
+      SecureStore.setItemAsync(CURRENT_USERNAME_STORAGE_KEY, normalizedUsername),
     ]);
     setAccounts(nextAccounts);
     setCurrentUsername(normalizedUsername);
@@ -250,7 +264,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       index === accountIndex ? { ...account, password: newPassword } : account,
     );
     setAccounts(nextAccounts);
-    await AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts));
+    await SecureStore.setItemAsync(
+      ACCOUNT_STORAGE_KEY,
+      JSON.stringify(nextAccounts),
+    );
     return 'success';
   };
 
@@ -259,13 +276,16 @@ export function AppProvider({ children }: PropsWithChildren) {
       account.username === currentUsername ? { ...account, profile } : account,
     );
     setAccounts(nextAccounts);
-    await AsyncStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts));
+    await SecureStore.setItemAsync(
+      ACCOUNT_STORAGE_KEY,
+      JSON.stringify(nextAccounts),
+    );
   };
 
   const logout = async () => {
     await Promise.all([
-      AsyncStorage.removeItem(AUTH_STORAGE_KEY),
-      AsyncStorage.removeItem(CURRENT_USERNAME_STORAGE_KEY),
+      SecureStore.deleteItemAsync(AUTH_STORAGE_KEY),
+      SecureStore.deleteItemAsync(CURRENT_USERNAME_STORAGE_KEY),
     ]);
     setCurrentUsername('');
     setAuthenticated(false);
