@@ -14,6 +14,7 @@ interface AccountScreenProps {
   onOpenProfile: () => void;
   onOpenSecurity: () => void;
   onOpenRequests: () => void;
+  onOpenFamilyLink: () => void;
 }
 
 const menuItems = [
@@ -30,9 +31,23 @@ export function AccountScreen({
   onOpenProfile,
   onOpenSecurity,
   onOpenRequests,
+  onOpenFamilyLink,
 }: AccountScreenProps) {
-  const { currentProfile, currentUsername, familyMembers, logout } = useApp();
-  const linkedMember = familyMembers.find((member) => member.id === 'nam') ?? familyMembers[0];
+  const {
+    currentLinkedMemberId,
+    currentProfile,
+    currentUsername,
+    familyLinkRequests,
+    familyMembers,
+    logout,
+  } = useApp();
+  const linkedMember = familyMembers.find(
+    (member) => member.id === currentLinkedMemberId,
+  );
+  const pendingLink = familyLinkRequests.some(
+    (request) =>
+      request.username === currentUsername && request.status === 'pending',
+  );
   const isDemoAccount = currentUsername === 'namvu';
   const displayName = currentProfile.fullName || (isDemoAccount ? 'Nam Vũ' : currentUsername);
   const initials = isDemoAccount
@@ -96,9 +111,17 @@ export function AccountScreen({
             </AppText>
             <AppText color={colors.goldSoft}>@{currentUsername} · Thành viên</AppText>
             <View style={styles.linkedBadge}>
-              <Ionicons color={colors.goldSoft} name="checkmark-circle" size={16} />
+              <Ionicons
+                color={colors.goldSoft}
+                name={linkedMember ? 'checkmark-circle' : 'time-outline'}
+                size={16}
+              />
               <AppText color={colors.goldSoft} variant="caption">
-                Đã liên kết hồ sơ gia phả
+                {linkedMember
+                  ? 'Đã liên kết hồ sơ gia phả'
+                  : pendingLink
+                    ? 'Đang chờ duyệt liên kết'
+                    : 'Chưa liên kết hồ sơ gia phả'}
               </AppText>
             </View>
           </View>
@@ -109,16 +132,24 @@ export function AccountScreen({
         </AppText>
         <Pressable
           accessibilityRole="button"
-          onPress={() => linkedMember && onOpenMember(linkedMember)}
+          onPress={() =>
+            linkedMember ? onOpenMember(linkedMember) : onOpenFamilyLink()
+          }
           style={({ pressed }) => [styles.treeCard, pressed && styles.pressed]}
         >
           <View style={styles.treeIcon}>
             <Ionicons color={colors.brand} name="git-network-outline" size={24} />
           </View>
           <View style={styles.treeCopy}>
-            <AppText variant="title">Dòng họ Nguyễn</AppText>
+            <AppText variant="title">
+              {linkedMember ? 'Dòng họ Nguyễn' : 'Tìm gia phả của bạn'}
+            </AppText>
             <AppText color={colors.textSecondary} variant="caption">
-              Chi 1 · Đời thứ 6 · Đã xác thực
+              {linkedMember
+                ? `${linkedMember.branch} · Đời thứ ${linkedMember.generation} · Đã xác thực`
+                : pendingLink
+                  ? 'Yêu cầu đang chờ Chủ cây xét duyệt'
+                  : 'Tìm bằng mã cây, tên dòng họ hoặc địa phương'}
             </AppText>
           </View>
           <Ionicons color={colors.textSecondary} name="chevron-forward" size={20} />

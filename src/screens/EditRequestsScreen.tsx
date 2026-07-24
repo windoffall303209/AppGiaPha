@@ -26,7 +26,10 @@ const fieldLabels: Record<string, string> = {
 export function EditRequestsScreen({ onBack }: EditRequestsScreenProps) {
   const {
     approveMemberEditProposal,
+    approveFamilyLinkRequest,
+    familyLinkRequests,
     memberEditProposals,
+    rejectFamilyLinkRequest,
     rejectMemberEditProposal,
   } = useApp();
 
@@ -61,6 +64,42 @@ export function EditRequestsScreen({ onBack }: EditRequestsScreenProps) {
             </AppText>
           </View>
         </View>
+
+        {familyLinkRequests.length ? (
+          <AppText variant="heading2">Yêu cầu liên kết</AppText>
+        ) : null}
+        {familyLinkRequests.map((request) => (
+          <View key={request.id} style={styles.request}>
+            <View style={styles.requestHeading}>
+              <View style={styles.requestCopy}>
+                <AppText variant="title">@{request.username}</AppText>
+                <AppText color={colors.textSecondary} variant="caption">
+                  Muốn liên kết với {request.memberName}
+                </AppText>
+              </View>
+              <StatusBadge status={request.status} />
+            </View>
+            {request.status === 'pending' ? (
+              <View style={styles.actions}>
+                <AppButton
+                  label="Từ chối"
+                  onPress={() => void rejectFamilyLinkRequest(request.id)}
+                  style={styles.action}
+                  variant="outline"
+                />
+                <AppButton
+                  label="Duyệt"
+                  onPress={() => void approveFamilyLinkRequest(request.id)}
+                  style={styles.action}
+                />
+              </View>
+            ) : null}
+          </View>
+        ))}
+
+        {memberEditProposals.length ? (
+          <AppText variant="heading2">Đề xuất hồ sơ</AppText>
+        ) : null}
 
         {memberEditProposals.map((proposal) => (
           <View key={proposal.id} style={styles.request}>
@@ -109,7 +148,7 @@ export function EditRequestsScreen({ onBack }: EditRequestsScreenProps) {
           </View>
         ))}
 
-        {!memberEditProposals.length ? (
+        {!memberEditProposals.length && !familyLinkRequests.length ? (
           <View style={styles.empty}>
             <Ionicons color={colors.gold} name="checkmark-done-circle-outline" size={44} />
             <AppText variant="title">Chưa có yêu cầu chỉnh sửa</AppText>

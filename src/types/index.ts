@@ -57,6 +57,16 @@ export interface MemberEditProposal {
   >;
 }
 
+export interface FamilyLinkRequest {
+  id: string;
+  username: string;
+  memberId: string;
+  memberName: string;
+  familyName: string;
+  createdAt: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
 export interface FamilyEvent {
   id: string;
   title: string;

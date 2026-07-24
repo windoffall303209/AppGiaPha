@@ -5,6 +5,7 @@ import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useSt
 import { initialNotifications, members as initialMembers } from '../data/mockData';
 import {
   AppNotification,
+  FamilyLinkRequest,
   Member,
   MemberEditProposal,
   UserProfile,
@@ -18,11 +19,13 @@ const MEMBER_STORAGE_KEY = '@gia-pha-viet/members';
 const PROPOSAL_STORAGE_KEY = '@gia-pha-viet/member-edit-proposals';
 const NOTIFICATION_PREFERENCE_STORAGE_KEY =
   '@gia-pha-viet/notification-preferences';
+const LINK_REQUEST_STORAGE_KEY = '@gia-pha-viet/family-link-requests';
 
 interface LocalAccount {
   username: string;
   password: string;
   profile?: UserProfile;
+  linkedMemberId?: string;
 }
 
 type RegisterResult = 'success' | 'duplicate' | 'invalid';
@@ -65,6 +68,7 @@ const demoAccount: LocalAccount = {
     birthYear: 1994,
     hometown: 'Hà Nội',
   },
+  linkedMemberId: 'nam',
 };
 
 interface AppContextValue {
@@ -75,6 +79,8 @@ interface AppContextValue {
   notifications: AppNotification[];
   familyMembers: Member[];
   memberEditProposals: MemberEditProposal[];
+  familyLinkRequests: FamilyLinkRequest[];
+  currentLinkedMemberId?: string;
   notificationPreferences: NotificationPreferences;
   unreadCount: number;
   login: (username: string, password: string) => Promise<boolean>;
@@ -100,6 +106,10 @@ interface AppContextValue {
   updateNotificationPreferences: (
     preferences: NotificationPreferences,
   ) => Promise<void>;
+  createFamilyLinkRequest: (request: FamilyLinkRequest) => Promise<void>;
+  approveFamilyLinkRequest: (id: string) => Promise<void>;
+  rejectFamilyLinkRequest: (id: string) => Promise<void>;
+  unlinkCurrentAccount: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -117,6 +127,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [notificationPreferences, setNotificationPreferences] = useState(
     defaultNotificationPreferences,
   );
+  const [familyLinkRequests, setFamilyLinkRequests] = useState<
+    FamilyLinkRequest[]
+  >([]);
   const currentAccount = accounts.find(
     (account) => account.username === currentUsername,
   );
@@ -125,6 +138,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     nickname: '',
     hometown: '',
   };
+  const currentLinkedMemberId = currentAccount?.linkedMemberId;
 
   useEffect(() => {
     const hydrate = async () => {
@@ -137,6 +151,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           storedMembers,
           storedProposals,
           storedNotificationPreferences,
+          storedLinkRequests,
         ] = await Promise.all([
           readSecureValueWithMigration(AUTH_STORAGE_KEY),
           readSecureValueWithMigration(ACCOUNT_STORAGE_KEY),
@@ -145,6 +160,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           AsyncStorage.getItem(MEMBER_STORAGE_KEY),
           AsyncStorage.getItem(PROPOSAL_STORAGE_KEY),
           AsyncStorage.getItem(NOTIFICATION_PREFERENCE_STORAGE_KEY),
+          AsyncStorage.getItem(LINK_REQUEST_STORAGE_KEY),
         ]);
         setAuthenticated(storedAuth === 'true');
         setCurrentUsername(
@@ -155,7 +171,17 @@ export function AppProvider({ children }: PropsWithChildren) {
           const parsedAccounts = JSON.parse(storedAccounts) as LocalAccount[];
           setAccounts(
             parsedAccounts.some((account) => account.username === demoAccount.username)
-              ? parsedAccounts
+              ? parsedAccounts.map((account) =>
+                  account.username === demoAccount.username
+                    ? {
+                        ...demoAccount,
+                        ...account,
+                        profile: account.profile ?? demoAccount.profile,
+                        linkedMemberId:
+                          account.linkedMemberId ?? demoAccount.linkedMemberId,
+                      }
+                    : account,
+                )
               : [demoAccount, ...parsedAccounts],
           );
         }
@@ -175,6 +201,11 @@ export function AppProvider({ children }: PropsWithChildren) {
             JSON.parse(storedNotificationPreferences) as NotificationPreferences,
           );
         }
+        if (storedLinkRequests) {
+          setFamilyLinkRequests(
+            JSON.parse(storedLinkRequests) as FamilyLinkRequest[],
+          );
+        }
       } catch {
         setAuthenticated(false);
         setAccounts([demoAccount]);
@@ -183,6 +214,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         setFamilyMembers(initialMembers);
         setMemberEditProposals([]);
         setNotificationPreferences(defaultNotificationPreferences);
+        setFamilyLinkRequests([]);
       } finally {
         setHydrated(true);
       }
@@ -416,6 +448,91 @@ export function AppProvider({ children }: PropsWithChildren) {
     );
   };
 
+  const persistLinkRequests = async (requests: FamilyLinkRequest[]) => {
+    setFamilyLinkRequests(requests);
+    await AsyncStorage.setItem(LINK_REQUEST_STORAGE_KEY, JSON.stringify(requests));
+  };
+
+  const createFamilyLinkRequest = async (request: FamilyLinkRequest) => {
+    const nextRequests = [
+      request,
+      ...familyLinkRequests.filter(
+        (item) =>
+          item.username !== request.username || item.status === 'approved',
+      ),
+    ];
+    await Promise.all([
+      persistLinkRequests(nextRequests),
+      addNotification({
+        id: `link-request-${Date.now()}`,
+        type: 'link',
+        title: 'Đã gửi yêu cầu liên kết',
+        message: `Yêu cầu liên kết với hồ sơ ${request.memberName} đang chờ xét duyệt.`,
+        time: 'Vừa xong',
+        unread: true,
+      }),
+    ]);
+  };
+
+  const approveFamilyLinkRequest = async (id: string) => {
+    const request = familyLinkRequests.find((item) => item.id === id);
+    if (!request || request.status !== 'pending') return;
+    const nextAccounts = accounts.map((account) =>
+      account.username === request.username
+        ? { ...account, linkedMemberId: request.memberId }
+        : account,
+    );
+    const nextRequests = familyLinkRequests.map((item) =>
+      item.id === id ? { ...item, status: 'approved' as const } : item,
+    );
+    setAccounts(nextAccounts);
+    await Promise.all([
+      SecureStore.setItemAsync(ACCOUNT_STORAGE_KEY, JSON.stringify(nextAccounts)),
+      persistLinkRequests(nextRequests),
+      addNotification({
+        id: `link-approved-${Date.now()}`,
+        type: 'link',
+        title: 'Yêu cầu liên kết đã được duyệt',
+        message: `${request.username} đã liên kết với hồ sơ ${request.memberName}.`,
+        time: 'Vừa xong',
+        unread: true,
+      }),
+    ]);
+  };
+
+  const rejectFamilyLinkRequest = async (id: string) => {
+    const request = familyLinkRequests.find((item) => item.id === id);
+    if (!request || request.status !== 'pending') return;
+    await Promise.all([
+      persistLinkRequests(
+        familyLinkRequests.map((item) =>
+          item.id === id ? { ...item, status: 'rejected' as const } : item,
+        ),
+      ),
+      addNotification({
+        id: `link-rejected-${Date.now()}`,
+        type: 'link',
+        title: 'Yêu cầu liên kết bị từ chối',
+        message: `Yêu cầu liên kết với ${request.memberName} chưa được chấp nhận.`,
+        time: 'Vừa xong',
+        unread: true,
+      }),
+    ]);
+  };
+
+  const unlinkCurrentAccount = async () => {
+    const nextAccounts = accounts.map((account) =>
+      account.username === currentUsername
+        ? { ...account, linkedMemberId: undefined }
+        : account,
+    );
+    setAccounts(nextAccounts);
+    await SecureStore.setItemAsync(
+      ACCOUNT_STORAGE_KEY,
+      JSON.stringify(nextAccounts),
+    );
+  };
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
@@ -423,6 +540,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       currentUsername,
       currentProfile,
       familyMembers,
+      familyLinkRequests,
+      currentLinkedMemberId,
       memberEditProposals,
       notificationPreferences,
       notifications,
@@ -440,12 +559,17 @@ export function AppProvider({ children }: PropsWithChildren) {
       approveMemberEditProposal,
       rejectMemberEditProposal,
       updateNotificationPreferences,
+      createFamilyLinkRequest,
+      approveFamilyLinkRequest,
+      rejectFamilyLinkRequest,
+      unlinkCurrentAccount,
     }),
     [
       accounts,
       authenticated,
       currentUsername,
       familyMembers,
+      familyLinkRequests,
       hydrated,
       memberEditProposals,
       notificationPreferences,
