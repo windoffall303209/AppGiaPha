@@ -4,10 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
 import { BottomTabBar } from '../components/BottomTabBar';
+import { FamilyScreen } from '../screens/FamilyScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { useApp } from '../state/AppContext';
 import { colors, spacing } from '../theme/tokens';
-import { MainTab } from '../types';
+import { MainTab, Member } from '../types';
 
 const placeholderTitles: Record<Exclude<MainTab, 'home'>, string> = {
   family: 'Gia phả',
@@ -18,13 +20,30 @@ const placeholderTitles: Record<Exclude<MainTab, 'home'>, string> = {
 
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const { unreadCount } = useApp();
+
+  if (selectedMember) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <MemberDetailScreen
+          member={selectedMember}
+          onBack={() => setSelectedMember(null)}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
       <View style={styles.content}>
         {activeTab === 'home' ? (
           <HomeScreen onNavigate={setActiveTab} />
+        ) : activeTab === 'family' ? (
+          <FamilyScreen
+            onAddMember={() => setSelectedMember(membersPlaceholder)}
+            onOpenMember={setSelectedMember}
+          />
         ) : (
           <View style={styles.placeholder}>
             <AppText variant="heading1">{placeholderTitles[activeTab]}</AppText>
@@ -42,6 +61,22 @@ export function MainApp() {
     </SafeAreaView>
   );
 }
+
+const membersPlaceholder: Member = {
+  id: 'new',
+  fullName: 'Thành viên mới',
+  initials: 'TM',
+  gender: 'male',
+  birthYear: 2000,
+  generation: 7,
+  branch: 'Chi 1',
+  status: 'living',
+  hometown: 'Chưa cập nhật',
+  address: 'Chưa cập nhật',
+  occupation: 'Chưa cập nhật',
+  biography: 'Hồ sơ mẫu để minh họa luồng thêm thành viên.',
+  childIds: [],
+};
 
 const styles = StyleSheet.create({
   safeArea: {
