@@ -41,6 +41,7 @@ export function ProfileSettingsScreen({ onBack }: ProfileSettingsScreenProps) {
     }
 
     const profile: UserProfile = {
+      ...currentProfile,
       fullName: fullName.trim(),
       nickname: nickname.trim(),
       gender,

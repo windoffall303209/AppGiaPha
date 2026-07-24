@@ -73,6 +73,7 @@ const demoAccount: LocalAccount = {
     gender: 'male',
     birthYear: 1994,
     hometown: 'Hà Nội',
+    role: 'OWNER',
   },
   linkedMemberId: 'nam',
 };
@@ -144,6 +145,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     fullName: currentUsername,
     nickname: '',
     hometown: '',
+    role: 'VIEWER',
   };
   const currentLinkedMemberId = currentAccount?.linkedMemberId;
 

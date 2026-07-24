@@ -6,16 +6,35 @@ export type Gender = 'male' | 'female';
 
 export type MemberStatus = 'living' | 'deceased';
 
+export type FamilyRole = 'OWNER' | 'EDITOR' | 'VIEWER';
+
 export interface UserProfile {
+  id?: string;
+  username?: string;
   fullName: string;
   nickname: string;
   gender?: Gender;
   birthYear?: number;
   hometown: string;
+  avatarUrl?: string;
+  activeFamilyId?: string;
+  linkedMemberId?: string;
+  role: FamilyRole;
+}
+
+export interface Family {
+  id: string;
+  code: string;
+  name: string;
+  origin: string;
+  foundedYear?: number;
+  description: string;
+  role: FamilyRole;
 }
 
 export interface Member {
   id: string;
+  familyId?: string;
   fullName: string;
   initials: string;
   gender: Gender;
@@ -32,11 +51,27 @@ export interface Member {
   fatherId?: string;
   motherId?: string;
   spouseId?: string;
+  avatarUrl?: string;
   childIds: string[];
+}
+
+export type RelationshipType =
+  | 'PARENT'
+  | 'SPOUSE'
+  | 'ADOPTIVE_PARENT'
+  | 'GUARDIAN';
+
+export interface FamilyRelationship {
+  id: string;
+  familyId: string;
+  fromMemberId: string;
+  toMemberId: string;
+  type: RelationshipType;
 }
 
 export interface MemberEditProposal {
   id: string;
+  familyId?: string;
   memberId: string;
   memberName: string;
   requestedBy: string;
@@ -59,6 +94,8 @@ export interface MemberEditProposal {
 
 export interface FamilyLinkRequest {
   id: string;
+  familyId?: string;
+  userId?: string;
   username: string;
   memberId: string;
   memberName: string;
@@ -106,4 +143,18 @@ export interface AppNotification {
   message: string;
   time: string;
   unread: boolean;
+}
+
+export interface MediaAsset {
+  id: string;
+  familyId?: string;
+  ownerId: string;
+  memberId?: string;
+  bucket: 'avatars' | 'family-media';
+  path: string;
+  kind: 'image' | 'video';
+  mimeType: string;
+  sizeBytes?: number;
+  publicUrl: string;
+  createdAt: string;
 }
