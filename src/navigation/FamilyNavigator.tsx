@@ -7,6 +7,7 @@ import { FamilyScreen } from '../screens/FamilyScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { RelationshipFinderScreen } from '../screens/RelationshipFinderScreen';
 import { useApp } from '../state/AppContext';
+import { MissingMemberRoute } from './MissingMemberRoute';
 import { ScreenShell } from './ScreenShell';
 import { FamilyStackParamList, MainTabParamList } from './types';
 
@@ -39,8 +40,7 @@ export function FamilyNavigator() {
             (item) => item.id === route.params.memberId,
           );
           if (!member) {
-            navigation.goBack();
-            return null;
+            return <MissingMemberRoute onBack={() => navigation.goBack()} />;
           }
           return (
             <ScreenShell>
@@ -75,8 +75,7 @@ export function FamilyNavigator() {
             (item) => item.id === route.params.memberId,
           );
           if (!member) {
-            navigation.goBack();
-            return null;
+            return <MissingMemberRoute onBack={() => navigation.goBack()} />;
           }
           return (
             <ScreenShell>

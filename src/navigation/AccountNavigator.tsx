@@ -10,6 +10,7 @@ import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { useApp } from '../state/AppContext';
+import { MissingMemberRoute } from './MissingMemberRoute';
 import { ScreenShell } from './ScreenShell';
 import { AccountStackParamList } from './types';
 
@@ -89,8 +90,7 @@ export function AccountNavigator() {
             (item) => item.id === route.params.memberId,
           );
           if (!member) {
-            navigation.goBack();
-            return null;
+            return <MissingMemberRoute onBack={() => navigation.goBack()} />;
           }
           return (
             <ScreenShell>
@@ -113,8 +113,7 @@ export function AccountNavigator() {
             (item) => item.id === route.params.memberId,
           );
           if (!member) {
-            navigation.goBack();
-            return null;
+            return <MissingMemberRoute onBack={() => navigation.goBack()} />;
           }
           return (
             <ScreenShell>
@@ -122,7 +121,10 @@ export function AccountNavigator() {
                 member={member}
                 onBack={() => navigation.goBack()}
                 onSubmitted={() =>
-                  navigation.popTo('EditRequests')
+                  navigation.reset({
+                    index: 1,
+                    routes: [{ name: 'Account' }, { name: 'EditRequests' }],
+                  })
                 }
               />
             </ScreenShell>
