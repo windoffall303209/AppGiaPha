@@ -14,6 +14,7 @@ import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
 import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
 import { EditRequestsScreen } from '../screens/EditRequestsScreen';
+import { RelationshipFinderScreen } from '../screens/RelationshipFinderScreen';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme/tokens';
 import { MainTab, Member } from '../types';
@@ -22,6 +23,7 @@ export function MainApp() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
+  const [findingRelationship, setFindingRelationship] = useState(false);
   const [addingMember, setAddingMember] = useState(false);
   const [accountScreen, setAccountScreen] = useState<
     'profile' | 'security' | 'requests' | null
@@ -53,6 +55,20 @@ export function MainApp() {
             setSelectedMember(null);
             setActiveTab('account');
             setAccountScreen('requests');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (findingRelationship) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
+        <RelationshipFinderScreen
+          onBack={() => setFindingRelationship(false)}
+          onOpenMember={(member) => {
+            setFindingRelationship(false);
+            setSelectedMember(member);
           }}
         />
       </SafeAreaView>
@@ -98,6 +114,7 @@ export function MainApp() {
             familyMembers={familyMembers}
             onAddMember={() => setAddingMember(true)}
             onOpenMember={setSelectedMember}
+            onOpenRelationshipFinder={() => setFindingRelationship(true)}
           />
         ) : activeTab === 'activities' ? (
           <ActivitiesScreen />

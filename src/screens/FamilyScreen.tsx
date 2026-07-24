@@ -22,9 +22,15 @@ interface FamilyScreenProps {
   familyMembers: Member[];
   onOpenMember: (member: Member) => void;
   onAddMember: () => void;
+  onOpenRelationshipFinder: () => void;
 }
 
-export function FamilyScreen({ familyMembers, onOpenMember, onAddMember }: FamilyScreenProps) {
+export function FamilyScreen({
+  familyMembers,
+  onOpenMember,
+  onAddMember,
+  onOpenRelationshipFinder,
+}: FamilyScreenProps) {
   const [view, setView] = useState<FamilyView>('tree');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<MemberFilter>('all');
@@ -64,7 +70,11 @@ export function FamilyScreen({ familyMembers, onOpenMember, onAddMember }: Famil
         />
       </View>
       {view === 'tree' ? (
-        <FamilyTree familyMembers={familyMembers} onOpenMember={onOpenMember} />
+        <FamilyTree
+          familyMembers={familyMembers}
+          onOpenMember={onOpenMember}
+          onOpenRelationshipFinder={onOpenRelationshipFinder}
+        />
       ) : (
         <MemberDirectory
           filter={filter}
@@ -73,6 +83,7 @@ export function FamilyScreen({ familyMembers, onOpenMember, onAddMember }: Famil
           onChangeFilter={setFilter}
           onChangeQuery={setQuery}
           onOpenMember={onOpenMember}
+          onOpenRelationshipFinder={onOpenRelationshipFinder}
           query={query}
         />
       )}
@@ -83,7 +94,11 @@ export function FamilyScreen({ familyMembers, onOpenMember, onAddMember }: Famil
 function FamilyTree({
   familyMembers,
   onOpenMember,
-}: Pick<FamilyScreenProps, 'familyMembers' | 'onOpenMember'>) {
+  onOpenRelationshipFinder,
+}: Pick<
+  FamilyScreenProps,
+  'familyMembers' | 'onOpenMember' | 'onOpenRelationshipFinder'
+>) {
   const [zoom, setZoom] = useState(1);
 
   const findMember = (id: string) =>
@@ -101,6 +116,13 @@ function FamilyTree({
             ĐỜI THỨ 4–6
           </AppText>
         </View>
+        <Pressable
+          accessibilityLabel="Tra cứu mối quan hệ"
+          onPress={onOpenRelationshipFinder}
+          style={styles.relationshipButton}
+        >
+          <Ionicons color={colors.brand} name="git-compare-outline" size={20} />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -235,6 +257,7 @@ interface MemberDirectoryProps {
   onChangeFilter: (value: MemberFilter) => void;
   onOpenMember: (member: Member) => void;
   onAddMember: () => void;
+  onOpenRelationshipFinder: () => void;
 }
 
 function MemberDirectory({
@@ -245,6 +268,7 @@ function MemberDirectory({
   onChangeFilter,
   onOpenMember,
   onAddMember,
+  onOpenRelationshipFinder,
 }: MemberDirectoryProps) {
   const filters: Array<{ key: MemberFilter; label: string }> = [
     { key: 'all', label: 'Tất cả' },
@@ -295,9 +319,11 @@ function MemberDirectory({
         <AppText color={colors.textSecondary} variant="label">
           {filteredMembers.length} thành viên
         </AppText>
-        <AppText color={colors.brand} variant="label">
-          Sắp xếp: Đời
-        </AppText>
+        <Pressable onPress={onOpenRelationshipFinder}>
+          <AppText color={colors.brand} variant="label">
+            Tra cứu quan hệ
+          </AppText>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -365,6 +391,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.round,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  relationshipButton: {
+    alignItems: 'center',
+    backgroundColor: colors.goldSoft,
+    borderRadius: radii.md,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
   treeScroller: {
     minWidth: 620,
