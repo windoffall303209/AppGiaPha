@@ -33,6 +33,7 @@ export interface Family {
   dashboardTitle?: string;
   dashboardMessage?: string;
   marqueeMessage?: string;
+  dashboardImageUrl?: string;
 }
 
 export interface Member {

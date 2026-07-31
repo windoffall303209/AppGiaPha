@@ -91,6 +91,7 @@ function mapFamily(row: Record<string, any>, role: FamilyRole): Family {
     dashboardTitle: row.dashboard_title ?? undefined,
     dashboardMessage: row.dashboard_message ?? undefined,
     marqueeMessage: row.marquee_message ?? undefined,
+    dashboardImageUrl: row.dashboard_image_url ?? undefined,
   };
 }
 
@@ -444,12 +445,13 @@ export const backendService = {
     throwOnError(error);
   },
 
-  async updateFamilyDashboard(familyId: string, input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage'>) {
-    const { data, error } = await requireSupabase().rpc('update_owned_family_dashboard', {
+  async updateFamilyDashboard(familyId: string, input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage' | 'dashboardImageUrl'>) {
+    const { data, error } = await requireSupabase().rpc('update_owned_family_dashboard_media', {
       target_family_id: familyId,
       new_dashboard_title: input.dashboardTitle ?? '',
       new_dashboard_message: input.dashboardMessage ?? '',
       new_marquee_message: input.marqueeMessage ?? '',
+      new_dashboard_image_url: input.dashboardImageUrl ?? null,
     });
     throwOnError(error);
     const updated = Array.isArray(data) ? data[0] : data;

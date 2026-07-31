@@ -10,7 +10,7 @@ export interface UploadMediaOptions {
   bucket: 'avatars' | 'family-media';
   familyId?: string;
   memberId?: string;
-  entityType?: 'profile' | 'member' | 'album' | 'event' | 'post';
+  entityType?: 'profile' | 'member' | 'album' | 'event' | 'post' | 'family_dashboard';
   entityId?: string;
   caption?: string;
 }
