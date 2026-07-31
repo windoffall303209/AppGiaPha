@@ -119,6 +119,12 @@ function mapEvent(row: Record<string, any>): FamilyEvent {
     status: row.status,
     startsAt: row.starts_at,
     endsAt: row.ends_at ?? undefined,
+    eventType: row.event_type ?? 'OTHER',
+    inputCalendar: row.input_calendar ?? 'SOLAR',
+    recurrence: row.recurrence ?? { frequency: 'NONE', interval: 1 },
+    reminders: Array.isArray(row.reminders) ? row.reminders : [],
+    sendNotification: Boolean(row.send_notification),
+    cancelReason: row.cancel_reason ?? undefined,
   };
 }
 
@@ -511,7 +517,7 @@ export const backendService = {
     const { data: userData, error: userError } = await client.auth.getUser();
     throwOnError(userError);
     if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING') };
+    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING'), event_type: event.eventType ?? 'OTHER', input_calendar: event.inputCalendar ?? 'SOLAR', recurrence: event.recurrence ?? { frequency: 'NONE', interval: 1 }, reminders: event.reminders ?? [], send_notification: event.sendNotification ?? false, cancel_reason: event.cancelReason ?? null };
     const query = event.id ? client.from('family_events').update(payload).eq('id', event.id) : client.from('family_events').insert({ ...payload, created_by: userData.user.id });
     const { data, error } = await query.select('*').single();
     throwOnError(error);
