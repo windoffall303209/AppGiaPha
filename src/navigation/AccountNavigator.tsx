@@ -6,6 +6,7 @@ import { DataManagementScreen } from '../screens/DataManagementScreen';
 import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
 import { EditRequestsScreen } from '../screens/EditRequestsScreen';
 import { FamilyLinkScreen } from '../screens/FamilyLinkScreen';
+import { FamilyManagementScreen } from '../screens/FamilyManagementScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { ProfileSettingsScreen } from '../screens/ProfileSettingsScreen';
@@ -29,6 +30,7 @@ export function AccountNavigator() {
               canReviewRequests={canReviewRequests}
               onOpenData={() => navigation.navigate('DataManagement')}
               onOpenFamilyLink={() => navigation.navigate('FamilyLink')}
+              onOpenFamilies={() => navigation.navigate('FamilyManagement')}
               onOpenMember={(member) =>
                 navigation.navigate('AccountMemberDetail', {
                   memberId: member.id,
@@ -83,6 +85,13 @@ export function AccountNavigator() {
         {({ navigation }) => (
           <ScreenShell>
             <FamilyLinkScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="FamilyManagement">
+        {({ navigation }) => (
+          <ScreenShell>
+            <FamilyManagementScreen onBack={() => navigation.goBack()} />
           </ScreenShell>
         )}
       </Stack.Screen>

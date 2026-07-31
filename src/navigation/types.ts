@@ -38,6 +38,7 @@ export type AccountStackParamList = {
   NotificationSettings: undefined;
   FamilyLink: undefined;
   DataManagement: undefined;
+  FamilyManagement: undefined;
   AccountMemberDetail: { memberId: string };
   AccountEditMemberProposal: { memberId: string };
 };

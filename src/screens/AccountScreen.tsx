@@ -16,10 +16,12 @@ interface AccountScreenProps {
   onOpenSecurity: () => void;
   onOpenRequests: () => void;
   onOpenFamilyLink: () => void;
+  onOpenFamilies: () => void;
   onOpenData: () => void;
 }
 
 const menuItems = [
+  { id: 'families', icon: 'git-network-outline', label: 'Gia phả & quản trị' },
   { id: 'profile', icon: 'person-outline', label: 'Thông tin cá nhân' },
   { id: 'requests', icon: 'git-pull-request-outline', label: 'Yêu cầu của tôi' },
   { id: 'notifications', icon: 'notifications-outline', label: 'Cài đặt thông báo' },
@@ -36,6 +38,7 @@ export function AccountScreen({
   onOpenSecurity,
   onOpenRequests,
   onOpenFamilyLink,
+  onOpenFamilies,
   onOpenData,
 }: AccountScreenProps) {
   const {
@@ -66,6 +69,10 @@ export function AccountScreen({
     : currentUsername.slice(0, 2).toUpperCase() || 'TV';
 
   const handleMenuPress = (id: (typeof menuItems)[number]['id']) => {
+    if (id === 'families') {
+      onOpenFamilies();
+      return;
+    }
     if (id === 'profile') {
       onOpenProfile();
       return;
