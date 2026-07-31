@@ -1,6 +1,6 @@
 param(
   [switch]$SkipBuild,
-  [string]$Architectures = 'arm64-v8a'
+  [string]$Architectures
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +23,7 @@ if (-not (Test-Path $adb)) {
 
 $env:ANDROID_HOME = $androidSdkPath
 $env:ANDROID_SDK_ROOT = $androidSdkPath
-$env:NODE_ENV = 'development'
+$env:NODE_ENV = 'production'
 
 Set-Location $projectRoot
 
@@ -39,11 +39,21 @@ if ($connectedDevices.Count -gt 1) {
   throw 'More than one Android device is connected. Keep only one device connected and try again.'
 }
 
-if (-not $SkipBuild) {
-  & (Join-Path $PSScriptRoot 'build-android-debug.ps1') -Architectures $Architectures
+$deviceArchitecture = (& $adb shell getprop ro.product.cpu.abi).Trim()
+$supportedArchitectures = @('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64')
+if (-not $Architectures) {
+  if ($supportedArchitectures -notcontains $deviceArchitecture) {
+    throw "Unsupported device architecture: $deviceArchitecture. Pass -Architectures explicitly."
+  }
+  $Architectures = $deviceArchitecture
 }
 
-$apkPath = Join-Path $projectRoot 'android\app\build\outputs\apk\debug\app-debug.apk'
+if (-not $SkipBuild) {
+  Write-Host "Building the standalone APK for device architecture: $Architectures"
+  & (Join-Path $PSScriptRoot 'build-android-standalone.ps1') -Architectures $Architectures
+}
+
+$apkPath = Join-Path $projectRoot 'android\app\build\outputs\apk\release\app-release.apk'
 if (-not (Test-Path $apkPath)) {
   throw "APK was not found at $apkPath. Run again without -SkipBuild."
 }
@@ -53,41 +63,13 @@ if ($LASTEXITCODE -ne 0) {
   throw "APK installation failed with exit code $LASTEXITCODE."
 }
 
-$metroListener = Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue |
-  Select-Object -First 1
-if (-not $metroListener) {
-  $expoDirectory = Join-Path $projectRoot '.expo'
-  New-Item -ItemType Directory -Path $expoDirectory -Force | Out-Null
-  $metroOutput = Join-Path $expoDirectory 'metro-device.log'
-  $metroError = Join-Path $expoDirectory 'metro-device-error.log'
-  $npx = (Get-Command npx.cmd -ErrorAction Stop).Source
-
-  Start-Process `
-    -FilePath $npx `
-    -ArgumentList @('expo', 'start', '--dev-client', '--host', 'lan') `
-    -WorkingDirectory $projectRoot `
-    -WindowStyle Hidden `
-    -RedirectStandardOutput $metroOutput `
-    -RedirectStandardError $metroError
-
-  $metroReady = $false
-  for ($attempt = 0; $attempt -lt 45; $attempt++) {
-    Start-Sleep -Seconds 1
-    if (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) {
-      $metroReady = $true
-      break
-    }
-  }
-  if (-not $metroReady) {
-    throw "Metro did not open port 8081. Read $metroOutput and $metroError."
-  }
-} else {
-  Write-Warning 'Metro is already running and will be reused.'
+$reverseRules = @(& $adb reverse --list 2>$null)
+if ($reverseRules -match 'tcp:8081') {
+  & $adb reverse --remove tcp:8081 | Out-Null
 }
-
-& $adb reverse tcp:8081 tcp:8081 | Out-Null
 & $adb shell am force-stop vn.giaphaviet.mobile
 & $adb shell monkey -p vn.giaphaviet.mobile -c android.intent.category.LAUNCHER 1 | Out-Null
 
 Write-Host 'Gia Pha Viet was installed and launched on the device.'
-Write-Host 'The app uses its own SQLite database; no API server is required.'
+Write-Host 'The release APK includes its JavaScript bundle and local SQLite database.'
+Write-Host 'Metro, USB, Wi-Fi and an API server are not required after installation.'

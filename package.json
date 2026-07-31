@@ -42,6 +42,7 @@
     "doctor": "npx expo-doctor",
     "build:android": "npx eas-cli build --platform android",
     "build:android:debug": "powershell -ExecutionPolicy Bypass -File scripts/build-android-debug.ps1",
+    "build:android:standalone": "powershell -ExecutionPolicy Bypass -File scripts/build-android-standalone.ps1",
     "build:ios": "npx eas-cli build --platform ios"
   },
   "private": true
