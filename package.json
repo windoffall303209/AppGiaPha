@@ -32,17 +32,16 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
+    "android": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "ios": "expo run:ios",
     "prebuild:android": "expo prebuild --platform android",
-    "run:android": "expo run:android",
+    "run:android": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "run:android:device": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
-    "build:android": "npx eas-cli build --platform android",
-    "build:android:debug": "powershell -ExecutionPolicy Bypass -File scripts/build-android-debug.ps1",
+    "build:android": "powershell -ExecutionPolicy Bypass -File scripts/build-android-standalone.ps1",
     "build:android:standalone": "powershell -ExecutionPolicy Bypass -File scripts/build-android-standalone.ps1",
+    "build:android:eas": "npx eas-cli build --platform android --profile production",
     "build:ios": "npx eas-cli build --platform ios"
   },
   "private": true
