@@ -1,5 +1,6 @@
 param(
-  [switch]$SkipPrebuild
+  [switch]$SkipPrebuild,
+  [string]$Architectures
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +34,18 @@ if (-not $SkipPrebuild) {
 
 Set-Location (Join-Path $projectRoot 'android')
 & .\gradlew.bat --stop
-& .\gradlew.bat :app:assembleDebug --stacktrace --no-daemon '-Pkotlin.compiler.execution.strategy=in-process'
+$gradleArguments = @(
+  ':app:assembleDebug'
+  '--stacktrace'
+  '--no-daemon'
+  '--max-workers=1'
+  '-Pkotlin.compiler.execution.strategy=in-process'
+)
+if ($Architectures) {
+  $gradleArguments += "-PreactNativeArchitectures=$Architectures"
+}
+
+& .\gradlew.bat @gradleArguments
 if ($LASTEXITCODE -ne 0) {
   throw "Gradle assembleDebug thất bại với mã $LASTEXITCODE."
 }
