@@ -7,6 +7,7 @@ import { DataManagementScreen } from '../screens/DataManagementScreen';
 import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
 import { EditRequestsScreen } from '../screens/EditRequestsScreen';
 import { FamilyLinkScreen } from '../screens/FamilyLinkScreen';
+import { FamilyDashboardSettingsScreen } from '../screens/FamilyDashboardSettingsScreen';
 import { FamilyManagementScreen } from '../screens/FamilyManagementScreen';
 import { MemberDetailScreen } from '../screens/MemberDetailScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
@@ -20,7 +21,7 @@ import { AccountStackParamList } from './types';
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
 export function AccountNavigator() {
-  const { canAddMember, canReviewRequests, currentProfile, familyMembers } = useApp();
+  const { canAddMember, canManageFamily, canReviewRequests, currentProfile, familyMembers } = useApp();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -30,6 +31,7 @@ export function AccountNavigator() {
             <AccountScreen
               canReviewRequests={canReviewRequests}
               onOpenData={() => navigation.navigate('DataManagement')}
+              onOpenDashboardSettings={() => navigation.navigate('FamilyDashboardSettings')}
               onOpenFamilyLink={() => navigation.navigate('FamilyLink')}
               onOpenFamilies={() => navigation.navigate('FamilyManagement')}
               onOpenMember={(member) =>
@@ -94,6 +96,15 @@ export function AccountNavigator() {
           <ScreenShell>
             <FamilyManagementScreen onBack={() => navigation.goBack()} />
           </ScreenShell>
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="FamilyDashboardSettings">
+        {({ navigation }) => canManageFamily ? (
+          <ScreenShell>
+            <FamilyDashboardSettingsScreen onBack={() => navigation.goBack()} />
+          </ScreenShell>
+        ) : (
+          <AccessDeniedRoute message="Chỉ Chủ cây mới có thể thay đổi nội dung trang đầu của gia phả." onBack={() => navigation.goBack()} />
         )}
       </Stack.Screen>
       <Stack.Screen name="DataManagement">

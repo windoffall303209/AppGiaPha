@@ -17,11 +17,13 @@ interface AccountScreenProps {
   onOpenRequests: () => void;
   onOpenFamilyLink: () => void;
   onOpenFamilies: () => void;
+  onOpenDashboardSettings: () => void;
   onOpenData: () => void;
 }
 
 const menuItems = [
   { id: 'families', icon: 'git-network-outline', label: 'Gia phả & quản trị' },
+  { id: 'dashboard', icon: 'color-wand-outline', label: 'Cấu hình trang đầu' },
   { id: 'profile', icon: 'person-outline', label: 'Thông tin cá nhân' },
   { id: 'requests', icon: 'git-pull-request-outline', label: 'Yêu cầu của tôi' },
   { id: 'notifications', icon: 'notifications-outline', label: 'Cài đặt thông báo' },
@@ -39,10 +41,12 @@ export function AccountScreen({
   onOpenRequests,
   onOpenFamilyLink,
   onOpenFamilies,
+  onOpenDashboardSettings,
   onOpenData,
 }: AccountScreenProps) {
   const {
     activeFamily,
+    canManageFamily,
     currentLinkedMemberId,
     currentProfile,
     currentUsername,
@@ -71,6 +75,10 @@ export function AccountScreen({
   const handleMenuPress = (id: (typeof menuItems)[number]['id']) => {
     if (id === 'families') {
       onOpenFamilies();
+      return;
+    }
+    if (id === 'dashboard') {
+      onOpenDashboardSettings();
       return;
     }
     if (id === 'profile') {
@@ -191,7 +199,10 @@ export function AccountScreen({
         </AppText>
         <View style={styles.menu}>
           {menuItems
-            .filter((item) => item.id !== 'requests' || canReviewRequests)
+            .filter((item) =>
+              (item.id !== 'requests' || canReviewRequests) &&
+              (item.id !== 'dashboard' || canManageFamily),
+            )
             .map((item, index, visibleItems) => (
             <Pressable
               accessibilityRole="button"

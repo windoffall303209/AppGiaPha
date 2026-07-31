@@ -41,6 +41,7 @@ export type AccountStackParamList = {
   FamilyLink: undefined;
   DataManagement: undefined;
   FamilyManagement: undefined;
+  FamilyDashboardSettings: undefined;
   AccountMemberDetail: { memberId: string };
   AccountManageMember: { memberId: string };
   AccountEditMemberProposal: { memberId: string };

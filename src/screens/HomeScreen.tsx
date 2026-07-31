@@ -56,10 +56,10 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           {activeFamily?.name?.toUpperCase() ?? 'GIA PHẢ VIỆT'}
         </AppText>
         <AppText color={colors.inverse} variant="heading1">
-          {activeFamily?.name ?? 'Chưa chọn gia phả'}
+          {activeFamily?.dashboardTitle || activeFamily?.name || 'Chưa chọn gia phả'}
         </AppText>
         <AppText color={colors.goldSoft} variant="caption">
-          {activeFamily ? `${activeFamily.origin || 'Chưa cập nhật quê quán'}${activeFamily.foundedYear ? ` · Lập phả năm ${activeFamily.foundedYear}` : ''}` : 'Hãy liên kết với một gia phả để bắt đầu'}
+          {activeFamily?.dashboardMessage || (activeFamily ? `${activeFamily.origin || 'Chưa cập nhật quê quán'}${activeFamily.foundedYear ? ` · Lập phả năm ${activeFamily.foundedYear}` : ''}` : 'Hãy liên kết với một gia phả để bắt đầu')}
         </AppText>
         <View style={styles.summaryDivider} />
         <View style={styles.stats}>
@@ -79,6 +79,11 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
           ))}
         </View>
       </View>
+
+      {activeFamily?.marqueeMessage ? <View style={styles.marquee}>
+        <Ionicons color={colors.brand} name="megaphone-outline" size={20} />
+        <AppText color={colors.brand} style={styles.marqueeText} variant="caption">{activeFamily.marqueeMessage}</AppText>
+      </View> : null}
 
       <View style={styles.section}>
         <AppText variant="heading2">Truy cập nhanh</AppText>
@@ -212,6 +217,8 @@ const styles = StyleSheet.create({
     marginVertical: spacing.md,
     opacity: 0.55,
   },
+  marquee: { alignItems: 'center', backgroundColor: colors.goldSoft, borderRadius: radii.md, flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, padding: spacing.md },
+  marqueeText: { flex: 1 },
   stats: {
     flexDirection: 'row',
   },
