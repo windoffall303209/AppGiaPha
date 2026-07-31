@@ -161,7 +161,7 @@ function QuickAction({ icon, label, onPress }: QuickActionProps) {
       style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}
     >
       <View style={styles.quickIcon}>
-        <Ionicons color={colors.brand} name={icon} size={22} />
+        <Ionicons color={colors.brand} name={icon} size={17.6} />
       </View>
       <AppText variant="bodyMedium">{label}</AppText>
     </Pressable>
