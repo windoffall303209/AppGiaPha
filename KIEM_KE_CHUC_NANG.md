@@ -1,40 +1,29 @@
-# Kiểm kê chức năng Android sau khi đồng bộ web
+# Kiểm kê chức năng nhánh `testapp`
 
-Ngày rà soát: 31/07/2026
+Ngày rà soát: 31/07/2026  
 Nguồn chuẩn: web nhánh `develop`, commit `a2a3d5f`.
 
-## Đã dùng chung API và database
+## Đã chuyển sang database và API cục bộ
 
-- Auth email/mật khẩu, JWT, refresh token, đăng xuất và đổi mật khẩu.
+- Auth email/mật khẩu, phiên đăng nhập, refresh token, đăng xuất và đổi mật khẩu.
 - Gia phả, thành viên, quan hệ cha con và hôn nhân.
-- Danh sách, chi tiết, tạo, sửa và xóa sự kiện.
-- Danh sách, chi tiết, tạo, sửa, ẩn và xóa bài viết.
+- Tạo, đọc, sửa, xóa sự kiện và bài viết.
 - Album, ảnh/video, sửa chú thích và xóa media.
-- Đề xuất sửa thông tin thành viên, phê duyệt và từ chối.
-- Hồ sơ tên người dùng.
-- PostgreSQL schema, khóa ngoại, chỉ mục và dữ liệu seed giống web.
+- Gửi, phê duyệt và từ chối đề xuất sửa thông tin thành viên.
+- Cập nhật hồ sơ người dùng.
+- SQLite gồm đủ schema, khóa ngoại, chỉ mục và dữ liệu mẫu tương ứng PostgreSQL web.
 
-## Đã kiểm tra kỹ thuật
+## Kiểm tra kỹ thuật
 
 - Expo SDK 57, React Native 0.86 và React 19.2.
-- TypeScript không có lỗi.
-- Expo Doctor đạt toàn bộ kiểm tra.
-- Android Gradle `assembleDebug` tạo APK thành công.
-- `NODE_ENV` được khai báo cho các profile EAS.
-- Android cho phép HTTP cục bộ qua config plugin
-  `expo-build-properties`; production nên dùng HTTPS.
+- `npm run typecheck` không có lỗi.
+- Expo Doctor đạt 20/20 kiểm tra.
+- Android Gradle `assembleDebug` được dùng để kiểm tra module native.
+- Không cần `EXPO_PUBLIC_API_URL`, backend NestJS hoặc PostgreSQL khi chạy app.
 
-## Backend web chưa có hợp đồng tương ứng
+## Giới hạn giữ theo schema web
 
-- Danh sách toàn bộ gia phả và membership theo tài khoản.
-- Vai trò OWNER/EDITOR/VIEWER được lưu trên máy chủ.
-- Liên kết tài khoản với một thành viên.
-- Notification, push notification và preferences.
-- Trường banner mở rộng ngoài `coverImageUrl` và `description`.
-- Upload video chuyên dụng; media video album hiện được gửi dưới dạng data URL
-  và giới hạn 6 MB.
-- Phân quyền máy chủ chi tiết cho từng gia phả.
-
-Các mục này không được bổ sung bằng bảng Android riêng để database không lệch
-khỏi website. Muốn hoàn thiện đa người dùng thực tế, cần bổ sung chúng ở backend
-web trước rồi cập nhật đồng thời cả hai client.
+- Web chưa có membership/role theo tài khoản và liên kết tài khoản-thành viên.
+- Notification và preferences không có bảng trong schema web nên vẫn dùng SecureStore.
+- Video được lưu dạng data URL và giới hạn 6 MB để tránh database tăng quá nhanh.
+- SQLite không cung cấp đồng bộ đa thiết bị; mỗi máy có database riêng.

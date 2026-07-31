@@ -2,10 +2,8 @@
 
 Thư mục này chỉ được giữ lại để tham chiếu lịch sử các phiên bản Android cũ.
 
-Từ phiên bản đồng bộ với website nhánh `develop`, ứng dụng **không còn truy cập
-Supabase trực tiếp**. Nguồn dữ liệu chính thức là PostgreSQL và mọi nghiệp vụ đi
-qua REST API NestJS của website.
+Ứng dụng **không còn truy cập Supabase trực tiếp**. Trên nhánh `testapp`, mọi
+nghiệp vụ chạy qua API cục bộ và database SQLite riêng trên thiết bị.
 
 Không chạy các migration trong thư mục này cho môi trường mới. Hãy dùng
-`database/db_full_current_project_seed.sql`.
-
+`src/services/localDatabase.ts`; file PostgreSQL trong `database` chỉ để đối chiếu.
