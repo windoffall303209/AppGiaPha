@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { AccountScreen } from '../screens/AccountScreen';
+import { AddMemberScreen } from '../screens/AddMemberScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { DataManagementScreen } from '../screens/DataManagementScreen';
 import { EditMemberProposalScreen } from '../screens/EditMemberProposalScreen';
@@ -19,7 +20,7 @@ import { AccountStackParamList } from './types';
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
 export function AccountNavigator() {
-  const { canReviewRequests, familyMembers } = useApp();
+  const { canAddMember, canReviewRequests, currentProfile, familyMembers } = useApp();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -113,8 +114,10 @@ export function AccountNavigator() {
           return (
             <ScreenShell>
               <MemberDetailScreen
+                canManage={canAddMember}
                 member={member}
                 onBack={() => navigation.goBack()}
+                onManage={() => navigation.navigate('AccountManageMember', { memberId: member.id })}
                 onEdit={() =>
                   navigation.navigate('AccountEditMemberProposal', {
                     memberId: member.id,
@@ -147,6 +150,22 @@ export function AccountNavigator() {
               />
             </ScreenShell>
           );
+        }}
+      </Stack.Screen>
+      <Stack.Screen name="AccountManageMember">
+        {({ navigation, route }) => {
+          const member = familyMembers.find((item) => item.id === route.params.memberId);
+          if (!member) return <MissingMemberRoute onBack={() => navigation.goBack()} />;
+          return canAddMember ? (
+            <ScreenShell>
+              <AddMemberScreen
+                member={member}
+                onBack={() => navigation.goBack()}
+                onCreated={() => navigation.goBack()}
+                onDeleted={currentProfile.role === 'OWNER' ? () => navigation.popToTop() : undefined}
+              />
+            </ScreenShell>
+          ) : <AccessDeniedRoute message="Bạn không có quyền quản lý thành viên." onBack={() => navigation.goBack()} />;
         }}
       </Stack.Screen>
     </Stack.Navigator>

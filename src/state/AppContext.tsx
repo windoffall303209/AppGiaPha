@@ -97,6 +97,8 @@ interface AppContextValue {
   markNotificationRead: (id: string) => Promise<void>;
   addNotification: (notification: AppNotification) => Promise<void>;
   addMember: (member: Member) => Promise<Member>;
+  updateMember: (member: Member) => Promise<Member>;
+  deleteMember: (memberId: string) => Promise<void>;
   createMemberEditProposal: (proposal: MemberEditProposal) => Promise<void>;
   approveMemberEditProposal: (id: string) => Promise<void>;
   rejectMemberEditProposal: (id: string) => Promise<void>;
@@ -340,6 +342,23 @@ export function AppProvider({ children }: PropsWithChildren) {
     return created;
   };
 
+  const updateMember = async (member: Member) => {
+    if (!workspace || !['OWNER', 'EDITOR'].includes(workspace.profile.role)) {
+      throw new Error('Bạn không có quyền cập nhật thành viên.');
+    }
+    const updated = await backendService.updateMember(requireFamilyId(), member);
+    await refreshData();
+    return updated;
+  };
+
+  const deleteMember = async (memberId: string) => {
+    if (workspace?.profile.role !== 'OWNER') {
+      throw new Error('Chỉ Chủ cây được xóa thành viên.');
+    }
+    await backendService.deleteMember(requireFamilyId(), memberId);
+    await refreshData();
+  };
+
   const saveEvent = async (event: Partial<FamilyEvent> & { title: string; startsAt: string }) => {
     const result = await backendService.saveEvent(requireFamilyId(), event);
     await refreshData();
@@ -451,6 +470,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       markNotificationRead,
       addNotification,
       addMember,
+      updateMember,
+      deleteMember,
       createMemberEditProposal,
       approveMemberEditProposal: (id) =>
         reviewMemberEditProposal(id, true),

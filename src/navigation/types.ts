@@ -16,6 +16,7 @@ export type FamilyStackParamList = {
   Family: undefined;
   MemberDetail: { memberId: string };
   AddMember: undefined;
+  ManageMember: { memberId: string };
   EditMemberProposal: { memberId: string };
   RelationshipFinder: undefined;
 };
@@ -40,6 +41,7 @@ export type AccountStackParamList = {
   DataManagement: undefined;
   FamilyManagement: undefined;
   AccountMemberDetail: { memberId: string };
+  AccountManageMember: { memberId: string };
   AccountEditMemberProposal: { memberId: string };
 };
 

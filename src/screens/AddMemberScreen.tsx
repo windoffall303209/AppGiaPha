@@ -11,22 +11,25 @@ import { Gender, Member, MemberStatus } from '../types';
 interface AddMemberScreenProps {
   onBack: () => void;
   onCreated: (member: Member) => void;
+  member?: Member;
+  onDeleted?: () => void;
 }
 
-export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
-  const { addMember, addNotification, familyMembers } = useApp();
-  const [fullName, setFullName] = useState('');
-  const [birthYear, setBirthYear] = useState('');
-  const [deathYear, setDeathYear] = useState('');
-  const [gender, setGender] = useState<Gender>('male');
-  const [status, setStatus] = useState<MemberStatus>('living');
-  const [hometown, setHometown] = useState('');
-  const [address, setAddress] = useState('');
-  const [occupation, setOccupation] = useState('');
-  const [biography, setBiography] = useState('');
-  const [branch, setBranch] = useState('Chi 1');
-  const [fatherId, setFatherId] = useState<string>();
-  const [motherId, setMotherId] = useState<string>();
+export function AddMemberScreen({ onBack, onCreated, member: existingMember, onDeleted }: AddMemberScreenProps) {
+  const { addMember, addNotification, deleteMember, familyMembers, updateMember } = useApp();
+  const [fullName, setFullName] = useState(existingMember?.fullName ?? '');
+  const [birthYear, setBirthYear] = useState(existingMember ? String(existingMember.birthYear) : '');
+  const [deathYear, setDeathYear] = useState(existingMember?.deathYear ? String(existingMember.deathYear) : '');
+  const [gender, setGender] = useState<Gender>(existingMember?.gender ?? 'male');
+  const [status, setStatus] = useState<MemberStatus>(existingMember?.status ?? 'living');
+  const [hometown, setHometown] = useState(existingMember?.hometown ?? '');
+  const [address, setAddress] = useState(existingMember?.address ?? '');
+  const [occupation, setOccupation] = useState(existingMember?.occupation ?? '');
+  const [biography, setBiography] = useState(existingMember?.biography ?? '');
+  const [branch, setBranch] = useState(existingMember?.branch ?? 'Chi 1');
+  const [fatherId, setFatherId] = useState<string | undefined>(existingMember?.fatherId);
+  const [motherId, setMotherId] = useState<string | undefined>(existingMember?.motherId);
+  const [spouseId, setSpouseId] = useState<string | undefined>(existingMember?.spouseId);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -63,9 +66,9 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
       .join('');
     const generation = parents.length
       ? Math.max(...parents.map((parent) => parent.generation)) + 1
-      : Math.max(...familyMembers.map((member) => member.generation), 0) + 1;
+      : existingMember?.generation ?? Math.max(...familyMembers.map((member) => member.generation), 0) + 1;
     const member: Member = {
-      id: `member-${Date.now()}`,
+      id: existingMember?.id ?? `member-${Date.now()}`,
       fullName: fullName.trim(),
       initials,
       gender,
@@ -81,26 +84,46 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
         biography.trim() || 'Hồ sơ vừa được thêm và đang chờ bổ sung thông tin.',
       fatherId,
       motherId,
-      childIds: [],
+      spouseId,
+      childIds: existingMember?.childIds ?? [],
     };
 
     setSaving(true);
-    const createdMember = await addMember(member);
-    await addNotification({
-      id: `member-added-${Date.now()}`,
-      type: 'member',
-      title: 'Đã thêm thành viên',
-      message: `${member.fullName} đã được thêm vào ${member.branch}.`,
-      time: 'Vừa xong',
-      unread: true,
-    });
-    setSaving(false);
-    onCreated(createdMember);
+    try {
+      const savedMember = existingMember
+        ? await updateMember(member)
+        : await addMember(member);
+      await addNotification({
+        id: `member-${existingMember ? 'updated' : 'added'}-${Date.now()}`,
+        type: 'member',
+        title: existingMember ? 'Đã cập nhật thành viên' : 'Đã thêm thành viên',
+        message: `${member.fullName} đã ${existingMember ? 'được cập nhật' : 'được thêm'} trong ${member.branch}.`,
+        time: 'Vừa xong',
+        unread: true,
+      });
+      onCreated(savedMember);
+    } catch (error) {
+      Alert.alert('Không thể lưu thành viên', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = () => {
+    if (!existingMember || !onDeleted) return;
+    Alert.alert(
+      'Xóa thành viên?',
+      'Hồ sơ và dữ liệu liên quan của thành viên sẽ bị xóa vĩnh viễn.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        { text: 'Xóa', style: 'destructive', onPress: () => void deleteMember(existingMember.id).then(onDeleted).catch((error) => Alert.alert('Không thể xóa', error.message)) },
+      ],
+    );
   };
 
   return (
     <View style={styles.container}>
-      <ScreenHeader onBack={onBack} title="Thêm thành viên" />
+      <ScreenHeader actionLabel={onDeleted ? 'Xóa' : undefined} onAction={onDeleted ? remove : undefined} onBack={onBack} title={existingMember ? 'Cập nhật thành viên' : 'Thêm thành viên'} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <AppText variant="heading2">Thông tin cơ bản</AppText>
@@ -188,6 +211,12 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
           selectedId={fatherId}
         />
         <ParentSelector
+          candidates={familyMembers.filter((candidate) => candidate.id !== existingMember?.id)}
+          label="Vợ/chồng"
+          onChange={setSpouseId}
+          selectedId={spouseId}
+        />
+        <ParentSelector
           candidates={familyMembers.filter((member) => member.gender === 'female')}
           label="Mẹ"
           onChange={setMotherId}
@@ -227,7 +256,7 @@ export function AddMemberScreen({ onBack, onCreated }: AddMemberScreenProps) {
           value={branch}
         />
 
-        <AppButton label="Lưu thành viên" loading={saving} onPress={() => void save()} />
+        <AppButton label={existingMember ? 'Lưu thay đổi' : 'Lưu thành viên'} loading={saving} onPress={() => void save()} />
       </ScrollView>
     </View>
   );

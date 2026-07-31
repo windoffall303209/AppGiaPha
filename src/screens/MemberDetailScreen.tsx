@@ -13,9 +13,11 @@ interface MemberDetailScreenProps {
   member: Member;
   onBack: () => void;
   onEdit: () => void;
+  canManage?: boolean;
+  onManage?: () => void;
 }
 
-export function MemberDetailScreen({ member, onBack, onEdit }: MemberDetailScreenProps) {
+export function MemberDetailScreen({ member, onBack, onEdit, canManage = false, onManage }: MemberDetailScreenProps) {
   const { familyMembers } = useApp();
   const findName = (id?: string) =>
     id ? familyMembers.find((item) => item.id === id)?.fullName : undefined;
@@ -102,15 +104,7 @@ export function MemberDetailScreen({ member, onBack, onEdit }: MemberDetailScree
           </View>
         </View>
 
-        <AppButton
-          icon="create-outline"
-          label="Đề xuất chỉnh sửa hồ sơ"
-          onPress={onEdit}
-          variant="outline"
-        />
-        <AppText color={colors.textSecondary} style={styles.note} variant="caption">
-          Mọi thay đổi sẽ được chủ cây xét duyệt trước khi cập nhật.
-        </AppText>
+        {canManage && onManage ? <AppButton icon="build-outline" label="Quản lý hồ sơ" onPress={onManage} /> : <><AppButton icon="create-outline" label="Đề xuất chỉnh sửa hồ sơ" onPress={onEdit} variant="outline" /><AppText color={colors.textSecondary} style={styles.note} variant="caption">Mọi thay đổi sẽ được chủ cây xét duyệt trước khi cập nhật.</AppText></>}
       </ScrollView>
     </View>
   );

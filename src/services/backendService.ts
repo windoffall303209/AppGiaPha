@@ -467,6 +467,45 @@ export const backendService = {
     return mapMember(data, [data]);
   },
 
+  async updateMember(familyId: string, member: Member) {
+    const { data, error } = await requireSupabase()
+      .from('members')
+      .update({
+        full_name: member.fullName,
+        initials: member.initials,
+        gender: member.gender,
+        birth_year: member.birthYear,
+        death_year: member.deathYear ?? null,
+        generation: member.generation,
+        branch: member.branch,
+        relation_label: member.relation ?? null,
+        status: member.status,
+        hometown: member.hometown,
+        address: member.address,
+        occupation: member.occupation,
+        biography: member.biography,
+        father_id: member.fatherId ?? null,
+        mother_id: member.motherId ?? null,
+        spouse_id: member.spouseId ?? null,
+        avatar_url: member.avatarUrl ?? null,
+      })
+      .eq('id', member.id)
+      .eq('family_id', familyId)
+      .select('*')
+      .single();
+    throwOnError(error);
+    return mapMember(data, [data]);
+  },
+
+  async deleteMember(familyId: string, memberId: string) {
+    const { error } = await requireSupabase()
+      .from('members')
+      .delete()
+      .eq('id', memberId)
+      .eq('family_id', familyId);
+    throwOnError(error);
+  },
+
   async saveEvent(familyId: string, event: Partial<FamilyEvent> & { title: string; startsAt: string }) {
     const client = requireSupabase();
     const { data: userData, error: userError } = await client.auth.getUser();

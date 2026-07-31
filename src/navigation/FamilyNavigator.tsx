@@ -15,7 +15,7 @@ import { FamilyStackParamList, MainTabParamList } from './types';
 const Stack = createNativeStackNavigator<FamilyStackParamList>();
 
 export function FamilyNavigator() {
-  const { canAddMember, familyMembers } = useApp();
+  const { canAddMember, currentProfile, familyMembers } = useApp();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -47,8 +47,10 @@ export function FamilyNavigator() {
           return (
             <ScreenShell>
               <MemberDetailScreen
+                canManage={canAddMember}
                 member={member}
                 onBack={() => navigation.goBack()}
+                onManage={() => navigation.navigate('ManageMember', { memberId: member.id })}
                 onEdit={() =>
                   navigation.navigate('EditMemberProposal', {
                     memberId: member.id,
@@ -77,6 +79,22 @@ export function FamilyNavigator() {
             />
           )
         }
+      </Stack.Screen>
+      <Stack.Screen name="ManageMember">
+        {({ navigation, route }) => {
+          const member = familyMembers.find((item) => item.id === route.params.memberId);
+          if (!member) return <MissingMemberRoute onBack={() => navigation.goBack()} />;
+          return canAddMember ? (
+            <ScreenShell>
+              <AddMemberScreen
+                member={member}
+                onBack={() => navigation.goBack()}
+                onCreated={() => navigation.goBack()}
+                onDeleted={currentProfile.role === 'OWNER' ? () => navigation.popToTop() : undefined}
+              />
+            </ScreenShell>
+          ) : <AccessDeniedRoute message="Bạn không có quyền quản lý thành viên." onBack={() => navigation.goBack()} />;
+        }}
       </Stack.Screen>
       <Stack.Screen name="EditMemberProposal">
         {({ navigation, route }) => {
