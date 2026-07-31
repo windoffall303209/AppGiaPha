@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '../components/AppText';
 import { Avatar } from '../components/Avatar';
 import { EventCard } from '../components/EventCard';
-import { articles, events } from '../data/mockData';
 import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
 import { MainTab } from '../types';
@@ -14,9 +13,9 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
-  const { currentProfile, currentUsername, familyMembers, unreadCount } = useApp();
-  const nextEvent = events[0];
-  const latestArticle = articles[0];
+  const { articles, currentProfile, currentUsername, events, familyMembers, unreadCount } = useApp();
+  const nextEvent = events.find((event) => !event.cancelled) ?? events[0];
+  const latestArticle = articles.find((article) => article.status === 'PUBLISHED') ?? articles[0];
   const displayName = currentProfile.fullName || currentUsername;
   const initials = displayName
     .split(/\s+/)
@@ -106,12 +105,12 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
             </AppText>
           </Pressable>
         </View>
-        <EventCard event={nextEvent} onPress={() => onNavigate('activities')} />
+        {nextEvent ? <EventCard event={nextEvent} onPress={() => onNavigate('activities')} /> : <EmptyActivity label="Chưa có sự kiện sắp tới" />}
       </View>
 
       <View style={styles.section}>
         <AppText variant="heading2">Tin mới</AppText>
-        <Pressable
+        {latestArticle ? <Pressable
           onPress={() => onNavigate('activities')}
           style={({ pressed }) => [styles.article, pressed && styles.pressed]}
         >
@@ -129,10 +128,14 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
             </AppText>
           </View>
           <Ionicons color={colors.textSecondary} name="chevron-forward" size={19} />
-        </Pressable>
+        </Pressable> : <EmptyActivity label="Chưa có bài viết được xuất bản" />}
       </View>
     </ScrollView>
   );
+}
+
+function EmptyActivity({ label }: { label: string }) {
+  return <View style={styles.emptyActivity}><Ionicons color={colors.gold} name="calendar-outline" size={24} /><AppText color={colors.textSecondary}>{label}</AppText></View>;
 }
 
 interface QuickActionProps {
@@ -218,6 +221,14 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.md,
     paddingHorizontal: spacing.xl,
+  },
+  emptyActivity: {
+    alignItems: 'center',
+    backgroundColor: colors.raised,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    padding: spacing.lg,
   },
   sectionHeading: {
     alignItems: 'center',
