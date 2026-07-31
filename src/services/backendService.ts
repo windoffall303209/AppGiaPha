@@ -1,10 +1,14 @@
 import {
   AppNotification,
+  Album,
+  Article,
   Family,
   FamilyLinkRequest,
   FamilyRole,
   Member,
   MemberEditProposal,
+  FamilyEvent,
+  MediaAsset,
   UserProfile,
 } from '../types';
 import type { NotificationPreferences } from '../state/AppContext';
@@ -20,6 +24,9 @@ export interface WorkspaceData {
   notifications: AppNotification[];
   proposals: MemberEditProposal[];
   linkRequests: FamilyLinkRequest[];
+  events: FamilyEvent[];
+  articles: Article[];
+  albums: Album[];
   notificationPreferences: NotificationPreferences;
 }
 
@@ -81,6 +88,44 @@ function formatNotificationTime(createdAt: string) {
     return `${Math.floor(elapsedMinutes / 60)} giờ trước`;
   }
   return new Date(createdAt).toLocaleDateString('vi-VN');
+}
+
+function mapEvent(row: Record<string, any>): FamilyEvent {
+  const startsAt = new Date(row.starts_at);
+  return {
+    id: row.id,
+    title: row.title,
+    day: String(startsAt.getDate()).padStart(2, '0'),
+    month: `THÁNG ${startsAt.getMonth() + 1}`,
+    dateLabel: startsAt.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }),
+    time: startsAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+    location: row.location,
+    description: row.description,
+    visibility: row.visibility,
+    cancelled: row.status === 'CANCELLED',
+    status: row.status,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at ?? undefined,
+  };
+}
+
+function mapArticle(row: Record<string, any>): Article {
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    content: row.content,
+    category: row.category,
+    publishedAt: row.published_at ? new Date(row.published_at).toLocaleDateString('vi-VN') : 'Bản nháp',
+    visibility: row.visibility,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapAlbum(row: Record<string, any>, media: MediaAsset[] = []): Album {
+  return { id: row.id, title: row.title, description: row.description, visibility: row.visibility, accent: row.accent, itemCount: media.length, createdAt: row.created_at, media };
 }
 
 export const backendService = {
@@ -182,6 +227,10 @@ export const backendService = {
       proposalsResult,
       linkRequestsResult,
       preferencesResult,
+      eventsResult,
+      postsResult,
+      albumsResult,
+      mediaResult,
     ] = await Promise.all([
       familyId
         ? client.from('members').select('*').eq('family_id', familyId)
@@ -214,6 +263,10 @@ export const backendService = {
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle(),
+      familyId ? client.from('family_events').select('*').eq('family_id', familyId).order('starts_at') : Promise.resolve({ data: [], error: null }),
+      familyId ? client.from('posts').select('*').eq('family_id', familyId).order('published_at', { ascending: false, nullsFirst: false }) : Promise.resolve({ data: [], error: null }),
+      familyId ? client.from('albums').select('*').eq('family_id', familyId).order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      familyId ? client.from('media_assets').select('*').eq('family_id', familyId).eq('entity_type', 'album').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
     ]);
     [
       membersResult,
@@ -221,9 +274,18 @@ export const backendService = {
       proposalsResult,
       linkRequestsResult,
       preferencesResult,
+      eventsResult,
+      postsResult,
+      albumsResult,
+      mediaResult,
     ].forEach((result) => throwOnError(result.error));
 
     const memberRows = (membersResult.data ?? []) as Record<string, any>[];
+    const mediaByAlbum = new Map<string, MediaAsset[]>();
+    (mediaResult.data ?? []).forEach((row: any) => {
+      const item: MediaAsset = { id: row.id, familyId: row.family_id ?? undefined, ownerId: row.owner_id, memberId: row.member_id ?? undefined, bucket: row.storage_bucket, path: row.storage_path, kind: row.kind, mimeType: row.mime_type, sizeBytes: row.size_bytes ?? undefined, publicUrl: row.public_url, createdAt: row.created_at };
+      if (row.entity_id) mediaByAlbum.set(row.entity_id, [...(mediaByAlbum.get(row.entity_id) ?? []), item]);
+    });
     const profile: UserProfile = {
       id: user.id,
       username: profileRow.username,
@@ -274,6 +336,9 @@ export const backendService = {
         createdAt: new Date(row.created_at).toLocaleString('vi-VN'),
         status: row.status,
       })),
+      events: (eventsResult.data ?? []).map(mapEvent),
+      articles: (postsResult.data ?? []).map(mapArticle),
+      albums: (albumsResult.data ?? []).map((row: any) => mapAlbum(row, mediaByAlbum.get(row.id) ?? [])),
       notificationPreferences: preferencesResult.data
         ? {
             events: preferencesResult.data.events,
@@ -336,6 +401,49 @@ export const backendService = {
       .single();
     throwOnError(error);
     return mapMember(data, [data]);
+  },
+
+  async saveEvent(familyId: string, event: Partial<FamilyEvent> & { title: string; startsAt: string }) {
+    const client = requireSupabase();
+    const { data: userData, error: userError } = await client.auth.getUser();
+    throwOnError(userError);
+    if (!userData.user) throw new Error('AUTH_REQUIRED');
+    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING'), created_by: userData.user.id };
+    const query = event.id ? client.from('family_events').update(payload).eq('id', event.id) : client.from('family_events').insert(payload);
+    const { data, error } = await query.select('*').single();
+    throwOnError(error);
+    return mapEvent(data);
+  },
+
+  async saveArticle(familyId: string, article: Partial<Article> & { title: string }) {
+    const client = requireSupabase();
+    const { data: userData, error: userError } = await client.auth.getUser();
+    throwOnError(userError);
+    if (!userData.user) throw new Error('AUTH_REQUIRED');
+    const status = article.status ?? 'DRAFT';
+    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, author_id: userData.user.id, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null };
+    const query = article.id ? client.from('posts').update(payload).eq('id', article.id) : client.from('posts').insert(payload);
+    const { data, error } = await query.select('*').single();
+    throwOnError(error);
+    return mapArticle(data);
+  },
+
+  async saveAlbum(familyId: string, album: Partial<Album> & { title: string }) {
+    const client = requireSupabase();
+    const { data: userData, error: userError } = await client.auth.getUser();
+    throwOnError(userError);
+    if (!userData.user) throw new Error('AUTH_REQUIRED');
+    const payload = { family_id: familyId, title: album.title.trim(), description: album.description?.trim() ?? '', visibility: album.visibility ?? 'INTERNAL', accent: album.accent ?? '#7A1F2B', created_by: userData.user.id };
+    const query = album.id ? client.from('albums').update(payload).eq('id', album.id) : client.from('albums').insert(payload);
+    const { data, error } = await query.select('*').single();
+    throwOnError(error);
+    return mapAlbum(data);
+  },
+
+  async deleteActivity(kind: 'event' | 'article' | 'album', id: string) {
+    const table = kind === 'event' ? 'family_events' : kind === 'article' ? 'posts' : 'albums';
+    const { error } = await requireSupabase().from(table).delete().eq('id', id);
+    throwOnError(error);
   },
 
   async createMemberEditProposal(

@@ -18,10 +18,13 @@ import {
 } from '../services/supabaseClient';
 import {
   AppNotification,
+  Album,
+  Article,
   Family,
   FamilyLinkRequest,
   Member,
   MemberEditProposal,
+  FamilyEvent,
   UserProfile,
 } from '../types';
 
@@ -62,6 +65,9 @@ interface AppContextValue {
   familyMembers: Member[];
   memberEditProposals: MemberEditProposal[];
   familyLinkRequests: FamilyLinkRequest[];
+  events: FamilyEvent[];
+  articles: Article[];
+  albums: Album[];
   currentLinkedMemberId?: string;
   notificationPreferences: NotificationPreferences;
   unreadCount: number;
@@ -97,6 +103,10 @@ interface AppContextValue {
   unlinkCurrentAccount: () => Promise<void>;
   searchFamilies: (query: string) => Promise<Family[]>;
   listFamilyCandidates: (familyId: string) => Promise<Member[]>;
+  saveEvent: (event: Partial<FamilyEvent> & { title: string; startsAt: string }) => Promise<FamilyEvent>;
+  saveArticle: (article: Partial<Article> & { title: string }) => Promise<Article>;
+  saveAlbum: (album: Partial<Album> & { title: string }) => Promise<Album>;
+  deleteActivity: (kind: 'event' | 'article' | 'album', id: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -302,6 +312,29 @@ export function AppProvider({ children }: PropsWithChildren) {
     return created;
   };
 
+  const saveEvent = async (event: Partial<FamilyEvent> & { title: string; startsAt: string }) => {
+    const result = await backendService.saveEvent(requireFamilyId(), event);
+    await refreshData();
+    return result;
+  };
+
+  const saveArticle = async (article: Partial<Article> & { title: string }) => {
+    const result = await backendService.saveArticle(requireFamilyId(), article);
+    await refreshData();
+    return result;
+  };
+
+  const saveAlbum = async (album: Partial<Album> & { title: string }) => {
+    const result = await backendService.saveAlbum(requireFamilyId(), album);
+    await refreshData();
+    return result;
+  };
+
+  const deleteActivity = async (kind: 'event' | 'article' | 'album', id: string) => {
+    await backendService.deleteActivity(kind, id);
+    await refreshData();
+  };
+
   const createMemberEditProposal = async (
     proposal: MemberEditProposal,
   ) => {
@@ -359,6 +392,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       activeFamily: workspace?.activeFamily,
       familyMembers: workspace?.members ?? [],
       familyLinkRequests: workspace?.linkRequests ?? [],
+      events: workspace?.events ?? [],
+      articles: workspace?.articles ?? [],
+      albums: workspace?.albums ?? [],
       currentLinkedMemberId: workspace?.linkedMemberId,
       memberEditProposals: workspace?.proposals ?? [],
       notificationPreferences:
@@ -395,6 +431,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       unlinkCurrentAccount,
       searchFamilies: backendService.searchFamilies,
       listFamilyCandidates: backendService.listFamilyCandidates,
+      saveEvent,
+      saveArticle,
+      saveAlbum,
+      deleteActivity,
     }),
     [
       authenticated,

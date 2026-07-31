@@ -115,6 +115,9 @@ export interface FamilyEvent {
   description: string;
   visibility: 'PUBLIC' | 'INTERNAL';
   cancelled?: boolean;
+  startsAt?: string;
+  endsAt?: string;
+  status?: 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
 }
 
 export interface Article {
@@ -125,6 +128,9 @@ export interface Article {
   publishedAt: string;
   visibility: 'PUBLIC' | 'INTERNAL';
   status: 'DRAFT' | 'PUBLISHED' | 'HIDDEN';
+  content?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Album {
@@ -134,6 +140,8 @@ export interface Album {
   itemCount: number;
   visibility: 'PUBLIC' | 'INTERNAL';
   accent: string;
+  createdAt?: string;
+  media?: MediaAsset[];
 }
 
 export interface AppNotification {
