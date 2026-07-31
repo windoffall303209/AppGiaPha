@@ -1,68 +1,42 @@
 # Gia Phả Việt
 
-Ứng dụng gia phả cho Android và iOS, xây dựng bằng React Native, Expo SDK 57
-và TypeScript. Bản Android dùng chung REST API NestJS và PostgreSQL với website
-`Thanhkon/web-gia-pha` ở nhánh `develop`.
+Ứng dụng gia phả độc lập cho Android và iOS, xây dựng bằng React Native,
+Expo SDK 57 và TypeScript. Nhánh `testapp` giữ nguyên tên bảng, tên cột và hợp
+đồng API chính của website `Thanhkon/web-gia-pha` nhánh `develop`, nhưng lưu dữ
+liệu riêng trên từng thiết bị bằng SQLite.
 
-## Chức năng đã kết nối backend web
+## Cách hoạt động
 
-- Đăng ký, đăng nhập bằng email, lưu JWT trong Keychain/Android Keystore và tự
-  làm mới access token.
-- Đọc, tạo, sửa và xóa gia phả, thành viên; dựng phả đồ từ quan hệ cha con và
-  hôn nhân.
-- Quản lý sự kiện, bài viết, album và media qua đúng endpoint của NestJS.
-- Gửi, duyệt hoặc từ chối đề xuất chỉnh sửa thông tin thành viên.
-- Cập nhật tên tài khoản và đổi mật khẩu.
-- Dùng dữ liệu PostgreSQL thật, không có dữ liệu nghiệp vụ giả thay thế khi API
-  mất kết nối.
+- Không cần cài PostgreSQL, NestJS hoặc cấu hình địa chỉ máy chủ.
+- Database `gia_pha_viet_local.db` được tự tạo và migration khi ứng dụng khởi động.
+- Có đủ 13 bảng nghiệp vụ tương ứng web: tài khoản, gia phả, thành viên, quan hệ
+  cha con, hôn nhân, token, bài viết, sự kiện, vinh danh, yêu cầu chỉnh sửa,
+  album và media.
+- Các màn hình vẫn gọi đúng tên endpoint như `/auth/login`, `/families`,
+  `/members`, `/events`, `/posts`, `/albums` và `/edit-requests`; lớp API cục bộ
+  xử lý trực tiếp trên SQLite.
+- Phiên đăng nhập được lưu bằng SecureStore; mật khẩu được băm trước khi lưu.
 
-Các tùy chọn giao diện chỉ có trên Android như âm thanh thông báo, trạng thái đã
-đọc và thông tin hồ sơ mở rộng được lưu cục bộ bằng SecureStore vì backend web
-hiện chưa có bảng hoặc endpoint tương ứng.
+SQLite không có kiểu `jsonb`, `timestamptz`, `identity` và schema `public` như
+PostgreSQL. Vì vậy các kiểu này lần lượt được biểu diễn bằng `TEXT`, chuỗi thời
+gian ISO/CURRENT_TIMESTAMP và khóa `INTEGER PRIMARY KEY AUTOINCREMENT`; tên bảng,
+tên biến và quan hệ nghiệp vụ vẫn được giữ tương ứng với web.
 
-## Chuẩn bị PostgreSQL và backend
+## Tài khoản mẫu
 
-Schema cùng dữ liệu mẫu chính thức nằm tại
-`database/db_full_current_project_seed.sql`. File này giống nguyên bản trong
-nhánh `develop` của web.
+Database được tạo lần đầu với các tài khoản sau, cùng mật khẩu `123456`:
 
-```powershell
-psql -h localhost -p 5432 -U postgres -d gia_pha_db -f database/db_full_current_project_seed.sql
-```
+- `admin@test.com`
+- `member@test.com`
+- `cuong@test.com`
+- `other@test.com`
 
-Sao chép các giá trị trong `database/backend.env.example` sang tệp `.env` của
-backend NestJS, sau đó chạy backend web ở cổng `3000`.
+Database và dữ liệu mẫu cũ được giữ lại khi cài đè APK. Muốn tạo mới hoàn toàn,
+hãy xóa dữ liệu ứng dụng hoặc gỡ ứng dụng rồi cài lại.
 
-> File seed có lệnh xóa các bảng hiện hữu. Chỉ chạy trên database phát triển
-> hoặc sau khi đã sao lưu.
+## Chạy Android
 
-## Cấu hình app
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Android Emulator dùng:
-
-```dotenv
-EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api
-EXPO_PUBLIC_DEFAULT_FAMILY_ID=1
-```
-
-Thiết bị Android thật phải thay `10.0.2.2` bằng IP LAN của máy chạy backend,
-ví dụ `http://192.168.1.10:3000/api`. Bản production phải dùng API HTTPS công
-khai và cấu hình `EXPO_PUBLIC_API_URL` trong EAS Environment Variables.
-
-Tài khoản có sẵn trong dữ liệu seed:
-
-- `admin@test.com` / `123456`
-- `member@test.com` / `123456`
-- `cuong@test.com` / `123456`
-- `other@test.com` / `123456`
-
-## Chạy và kiểm tra Android
-
-Yêu cầu Node.js từ `22.13`, Android Studio và một máy ảo Android đang chạy.
+Yêu cầu Node.js từ `22.13`, Android Studio và thiết bị/emulator đã bật.
 
 ```powershell
 npm install
@@ -71,27 +45,25 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npm run run:android
 ```
 
-Với điện thoại thật kết nối USB, dùng lệnh một bước sau:
+Với điện thoại thật kết nối USB, có thể dùng lệnh một bước:
 
 ```powershell
 npm run run:android:device
 ```
 
-Lệnh này build APK `arm64-v8a`, cài lên máy, tự mở Metro và tạo `adb reverse`
-cho cả cổng Metro `8081` lẫn API `3000`. Vì vậy API trên máy tính được truy cập
-qua `http://127.0.0.1:3000/api`, không cần tìm IP LAN. Có thể đổi URL hoặc ABI:
+Lệnh này tạo APK debug `arm64-v8a`, cài lên điện thoại, mở Metro và chỉ chuyển
+tiếp cổng Metro `8081`. Không cần mở cổng API `3000` hay chạy backend website.
+
+Có thể bỏ qua build khi APK mới nhất đã tồn tại:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1 `
-  -ApiUrl "https://api.example.com/api" `
-  -Architectures "arm64-v8a"
+powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1 -SkipBuild
 ```
 
-APK debug cần Metro đang chạy nên không phải bản cài độc lập. Muốn đăng nhập,
-backend NestJS và PostgreSQL của web cũng phải đang chạy. Tắt Metro hoặc chỉ
-chép APK debug sang máy khác sẽ dẫn đến lỗi không tải được JavaScript bundle.
+APK debug vẫn cần Metro để tải JavaScript bundle. Bản preview/production do EAS
+Build tạo ra có bundle đi kèm và database SQLite riêng nên chạy độc lập.
 
-Kiểm tra trước khi tạo bản cài:
+## Kiểm tra và build
 
 ```powershell
 npm run typecheck
@@ -102,25 +74,19 @@ npm run build:android:debug
 APK debug được tạo tại `android/app/build/outputs/apk/debug/app-debug.apk`.
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 
-Lệnh `build:android:debug` tự tìm Android SDK tại `ANDROID_HOME`,
-`ANDROID_SDK_ROOT` hoặc thư mục mặc định của Android Studio trên Windows. Script
-dừng daemon cũ và giới hạn một Gradle worker để tránh các tác vụ native cùng
-ghi/xóa đầu ra build trên Windows.
-
-## EAS Build
+Build trên EAS:
 
 ```powershell
 npm run build:android
 npm run build:ios
 ```
 
-Các profile trong `eas.json` đã khai báo `NODE_ENV`. Trước khi build trên EAS,
-cần tạo biến `EXPO_PUBLIC_API_URL` cho đúng môi trường.
+Không cần khai báo `EXPO_PUBLIC_API_URL`. Có thể đặt
+`EXPO_PUBLIC_DEFAULT_FAMILY_ID` nếu muốn chọn gia phả mặc định khác dữ liệu mẫu.
 
-## Ghi chú tương thích với web
+## Schema tham chiếu
 
-Backend web hiện chưa có API danh sách toàn bộ gia phả, thành viên gắn với tài
-khoản, yêu cầu liên kết tài khoản, notification và cấu hình banner mở rộng. App
-không tạo thêm bảng riêng để tránh làm lệch database chính thức. Gia phả mặc
-định lấy từ `EXPO_PUBLIC_DEFAULT_FAMILY_ID`; các gia phả được tạo hoặc đã mở
-được ghi nhớ trên thiết bị.
+`database/db_full_current_project_seed.sql` là bản PostgreSQL tham chiếu lấy từ
+website. Ứng dụng không chạy file này; migration SQLite tương ứng nằm trong
+`src/services/localDatabase.ts`, còn hợp đồng API nằm trong
+`src/services/localApi.ts`.

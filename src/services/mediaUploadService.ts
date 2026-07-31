@@ -79,15 +79,15 @@ export const mediaUploadService = {
     if (size > limit) {
       throw new Error(
         isVideo
-          ? 'Video lớn hơn 6 MB. Backend web hiện chỉ nhận media album dưới 6 MB.'
-          : 'Ảnh lớn hơn 5 MB. Đây là giới hạn upload của backend web.',
+          ? 'Video lớn hơn 6 MB. Ứng dụng chỉ lưu media album dưới 6 MB.'
+          : 'Ảnh lớn hơn 5 MB. Đây là giới hạn lưu trữ cục bộ của ứng dụng.',
       );
     }
 
     let publicUrl: string;
     if (isVideo) {
       if (options.entityType !== 'album' || !options.entityId) {
-        throw new Error('Backend web chỉ hỗ trợ video trong album.');
+        throw new Error('Ứng dụng chỉ hỗ trợ video trong album.');
       }
       publicUrl = `data:${asset.mimeType || 'video/mp4'};base64,${await file.base64()}`;
     } else {
@@ -145,4 +145,3 @@ export const mediaUploadService = {
     };
   },
 };
-

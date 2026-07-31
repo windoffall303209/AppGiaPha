@@ -124,7 +124,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Không thể kết nối máy chủ.';
+  return error instanceof Error ? error.message : 'Không thể đọc database cục bộ.';
 }
 
 export function AppProvider({ children }: PropsWithChildren) {
@@ -141,7 +141,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const refreshData = useCallback(async () => {
     if (!isApiConfigured) {
       setBackendError(
-        'Ứng dụng chưa được cấu hình REST API. Hãy khai báo EXPO_PUBLIC_API_URL trong tệp .env.',
+        'API cục bộ chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
       );
       return;
     }
@@ -164,7 +164,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       if (!isApiConfigured) {
         if (mounted) {
           setBackendError(
-            'Thiếu EXPO_PUBLIC_API_URL. Sao chép .env.example thành .env và điền địa chỉ API của website.',
+            'API cục bộ chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
           );
           setHydrated(true);
         }

@@ -47,7 +47,7 @@ export function useImageUpload() {
         const message =
           uploadError instanceof Error
             ? uploadError.message
-            : 'Không thể tải tệp lên máy chủ.';
+            : 'Không thể lưu tệp trên thiết bị.';
         setError(message);
         return undefined;
       } finally {

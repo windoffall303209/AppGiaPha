@@ -40,15 +40,15 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
 
   const synchronizeData = () => {
     Alert.alert(
-      'Đồng bộ dữ liệu?',
-      'Ứng dụng sẽ tải lại thành viên, yêu cầu và thông báo mới nhất từ máy chủ.',
+      'Làm mới dữ liệu?',
+      'Ứng dụng sẽ đọc lại thành viên, yêu cầu và thông báo mới nhất từ database trên thiết bị.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
-          text: 'Đồng bộ',
+          text: 'Làm mới',
           onPress: async () => {
             await refreshData();
-            Alert.alert('Đã đồng bộ', 'Dữ liệu mới nhất đã được tải về.');
+            Alert.alert('Đã làm mới', 'Dữ liệu mới nhất đã được đọc từ SQLite.');
           },
         },
       ],
@@ -62,7 +62,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
         <View style={styles.summary}>
           <Ionicons color={colors.brand} name="server-outline" size={28} />
           <View style={styles.summaryCopy}>
-            <AppText variant="title">Dữ liệu trên máy chủ</AppText>
+            <AppText variant="title">Dữ liệu trên thiết bị</AppText>
             <AppText color={colors.textSecondary}>
               {familyMembers.length} thành viên · {memberEditProposals.length} yêu cầu
             </AppText>
@@ -77,9 +77,9 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
             onPress={() => void exportData()}
           />
           <DataAction
-            description="Tải lại thành viên, hoạt động và yêu cầu mới nhất từ REST API của website."
+            description="Đọc lại thành viên, hoạt động và yêu cầu mới nhất từ database SQLite cục bộ."
             icon="refresh-outline"
-            label="Đồng bộ dữ liệu"
+            label="Làm mới dữ liệu"
             onPress={synchronizeData}
           />
         </View>
@@ -90,7 +90,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
           </AppText>
           <AppText color={colors.textSecondary} variant="caption">
             Bản sao hiện dùng định dạng JSON. Nhập dữ liệu Excel, GEDCOM và đồng bộ
-            đám mây cần backend cùng bộ chuyển đổi dữ liệu riêng.
+            đám mây chưa được hỗ trợ trong phiên bản độc lập này.
           </AppText>
         </View>
       </ScrollView>

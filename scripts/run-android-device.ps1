@@ -1,6 +1,5 @@
 param(
   [switch]$SkipBuild,
-  [string]$ApiUrl = 'http://127.0.0.1:3000/api',
   [string]$Architectures = 'arm64-v8a'
 )
 
@@ -25,7 +24,6 @@ if (-not (Test-Path $adb)) {
 $env:ANDROID_HOME = $androidSdkPath
 $env:ANDROID_SDK_ROOT = $androidSdkPath
 $env:NODE_ENV = 'development'
-$env:EXPO_PUBLIC_API_URL = $ApiUrl
 
 Set-Location $projectRoot
 
@@ -84,14 +82,12 @@ if (-not $metroListener) {
     throw "Metro did not open port 8081. Read $metroOutput and $metroError."
   }
 } else {
-  Write-Warning 'Metro is already running; its current EXPO_PUBLIC_API_URL will be kept.'
+  Write-Warning 'Metro is already running and will be reused.'
 }
 
 & $adb reverse tcp:8081 tcp:8081 | Out-Null
-& $adb reverse tcp:3000 tcp:3000 | Out-Null
 & $adb shell am force-stop vn.giaphaviet.mobile
 & $adb shell monkey -p vn.giaphaviet.mobile -c android.intent.category.LAUNCHER 1 | Out-Null
 
 Write-Host 'Gia Pha Viet was installed and launched on the device.'
-Write-Host "API: $ApiUrl"
-Write-Host 'The NestJS backend and PostgreSQL must be running on port 3000 before login.'
+Write-Host 'The app uses its own SQLite database; no API server is required.'
