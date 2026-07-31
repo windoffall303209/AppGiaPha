@@ -583,6 +583,14 @@ export const backendService = {
     throwOnError(rowError);
   },
 
+  async updateMediaCaption(media: MediaAsset, caption: string) {
+    const { error } = await requireSupabase()
+      .from('media_assets')
+      .update({ caption: caption.trim() })
+      .eq('id', media.id);
+    throwOnError(error);
+  },
+
   async createMemberEditProposal(
     familyId: string,
     proposal: MemberEditProposal,

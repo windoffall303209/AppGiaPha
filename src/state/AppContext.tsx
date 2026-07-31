@@ -118,6 +118,7 @@ interface AppContextValue {
   saveAlbum: (album: Partial<Album> & { title: string }) => Promise<Album>;
   deleteActivity: (kind: 'event' | 'article' | 'album', id: string) => Promise<void>;
   deleteMedia: (media: MediaAsset) => Promise<void>;
+  updateMediaCaption: (media: MediaAsset, caption: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -397,6 +398,11 @@ export function AppProvider({ children }: PropsWithChildren) {
     await refreshData();
   };
 
+  const updateMediaCaption = async (media: MediaAsset, caption: string) => {
+    await backendService.updateMediaCaption(media, caption);
+    await refreshData();
+  };
+
   const createMemberEditProposal = async (
     proposal: MemberEditProposal,
   ) => {
@@ -507,6 +513,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveAlbum,
       deleteActivity,
       deleteMedia,
+      updateMediaCaption,
     }),
     [
       authenticated,
