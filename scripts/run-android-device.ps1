@@ -27,25 +27,36 @@ $env:NODE_ENV = 'production'
 
 Set-Location $projectRoot
 
-$connectedDevices = @(
-  & $adb devices |
-    Select-Object -Skip 1 |
-    Where-Object { $_ -match '\sdevice$' }
+$connectedDeviceSerials = @(
+  & $adb devices | Select-Object -Skip 1 | ForEach-Object {
+    if ($_ -match '^(\S+)\s+device$') {
+      $Matches[1]
+    }
+  }
 )
-if ($connectedDevices.Count -eq 0) {
+if ($connectedDeviceSerials.Count -eq 0) {
   throw 'No Android device is connected. Enable USB debugging and try again.'
 }
-if ($connectedDevices.Count -gt 1) {
-  throw 'More than one Android device is connected. Keep only one device connected and try again.'
-}
 
-$deviceArchitecture = (& $adb shell getprop ro.product.cpu.abi).Trim()
 $supportedArchitectures = @('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64')
 if (-not $Architectures) {
-  if ($supportedArchitectures -notcontains $deviceArchitecture) {
-    throw "Unsupported device architecture: $deviceArchitecture. Pass -Architectures explicitly."
+  $deviceArchitectures = @(
+    foreach ($serial in $connectedDeviceSerials) {
+      $deviceArchitecture = (& $adb -s $serial shell getprop ro.product.cpu.abi).Trim()
+      if ($supportedArchitectures -notcontains $deviceArchitecture) {
+        throw "Unsupported architecture $deviceArchitecture on device $serial."
+      }
+      Write-Host "Detected $deviceArchitecture on device $serial."
+      $deviceArchitecture
+    }
+  )
+  $Architectures = ($deviceArchitectures | Select-Object -Unique) -join ','
+} else {
+  foreach ($architecture in ($Architectures -split ',')) {
+    if ($supportedArchitectures -notcontains $architecture) {
+      throw "Unsupported architecture: $architecture."
+    }
   }
-  $Architectures = $deviceArchitecture
 }
 
 if (-not $SkipBuild) {
@@ -58,18 +69,17 @@ if (-not (Test-Path $apkPath)) {
   throw "APK was not found at $apkPath. Run again without -SkipBuild."
 }
 
-& $adb install -r $apkPath
-if ($LASTEXITCODE -ne 0) {
-  throw "APK installation failed with exit code $LASTEXITCODE."
+foreach ($serial in $connectedDeviceSerials) {
+  Write-Host "Installing the standalone APK on device $serial."
+  & $adb -s $serial install -r $apkPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "APK installation failed on device $serial with exit code $LASTEXITCODE."
+  }
+
+  & $adb -s $serial shell am force-stop vn.giaphaviet.mobile
+  & $adb -s $serial shell monkey -p vn.giaphaviet.mobile -c android.intent.category.LAUNCHER 1 | Out-Null
 }
 
-$reverseRules = @(& $adb reverse --list 2>$null)
-if ($reverseRules -match 'tcp:8081') {
-  & $adb reverse --remove tcp:8081 | Out-Null
-}
-& $adb shell am force-stop vn.giaphaviet.mobile
-& $adb shell monkey -p vn.giaphaviet.mobile -c android.intent.category.LAUNCHER 1 | Out-Null
-
-Write-Host 'Gia Pha Viet was installed and launched on the device.'
+Write-Host "Gia Pha Viet was installed and launched on $($connectedDeviceSerials.Count) device(s)."
 Write-Host 'The release APK includes its JavaScript bundle and local SQLite database.'
-Write-Host 'Metro, USB, Wi-Fi and an API server are not required after installation.'
+Write-Host 'No development server or backend API server is required after installation.'

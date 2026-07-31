@@ -1,6 +1,6 @@
 param(
   [switch]$SkipPrebuild,
-  [string]$Architectures
+  [string]$Architectures = 'armeabi-v7a,arm64-v8a,x86,x86_64'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,9 +41,7 @@ $gradleArguments = @(
   '--max-workers=1'
   '-Pkotlin.compiler.execution.strategy=in-process'
 )
-if ($Architectures) {
-  $gradleArguments += "-PreactNativeArchitectures=$Architectures"
-}
+$gradleArguments += "-PreactNativeArchitectures=$Architectures"
 
 & .\gradlew.bat @gradleArguments
 if ($LASTEXITCODE -ne 0) {
@@ -56,4 +54,5 @@ if (-not (Test-Path $apkPath)) {
 }
 
 Write-Host "Standalone APK created: $apkPath"
-Write-Host 'The JavaScript bundle is packaged; Metro is not required.'
+Write-Host "Packaged architectures: $Architectures"
+Write-Host 'The JavaScript bundle and application database are packaged for standalone use.'
