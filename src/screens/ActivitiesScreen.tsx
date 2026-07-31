@@ -38,7 +38,7 @@ export function ActivitiesScreen({
           event.title.toLocaleLowerCase('vi').includes(normalizedQuery) ||
           event.location.toLocaleLowerCase('vi').includes(normalizedQuery),
       ),
-    [normalizedQuery],
+    [events, normalizedQuery],
   );
   const filteredArticles = useMemo(
     () =>
@@ -47,14 +47,14 @@ export function ActivitiesScreen({
           article.title.toLocaleLowerCase('vi').includes(normalizedQuery) ||
           article.category.toLocaleLowerCase('vi').includes(normalizedQuery),
       ),
-    [normalizedQuery],
+    [articles, normalizedQuery],
   );
   const filteredAlbums = useMemo(
     () =>
       albums.filter((album) =>
         album.title.toLocaleLowerCase('vi').includes(normalizedQuery),
       ),
-    [normalizedQuery],
+    [albums, normalizedQuery],
   );
 
   return (
