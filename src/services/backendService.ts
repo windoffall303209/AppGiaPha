@@ -65,7 +65,7 @@ const defaultPreferences: NotificationPreferences = {
 };
 
 function userStorageKey(prefix: string, userId: number | string) {
-  return `${prefix}:${userId}`;
+  return `${prefix}.${userId}`;
 }
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
