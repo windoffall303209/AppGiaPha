@@ -12,7 +12,7 @@ Màn hình Android
 apiRequest (giữ tên endpoint web)
        |
        v
-localApi -> SQLite gia_pha_viet_local.db
+localApi -> SQLite gia_pha_viet_testapp.db
 ```
 
 Nhánh `testapp` không gọi NestJS và không truy cập PostgreSQL/Supabase. API cục

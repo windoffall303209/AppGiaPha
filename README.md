@@ -8,7 +8,7 @@ liệu riêng trên từng thiết bị bằng SQLite.
 ## Cách hoạt động
 
 - Không cần cài PostgreSQL, NestJS hoặc cấu hình địa chỉ máy chủ.
-- Database `gia_pha_viet_local.db` được tự tạo và migration khi ứng dụng khởi động.
+- Database `gia_pha_viet_testapp.db` được tự tạo và migration khi ứng dụng khởi động.
 - Có đủ 13 bảng nghiệp vụ tương ứng web: tài khoản, gia phả, thành viên, quan hệ
   cha con, hôn nhân, token, bài viết, sự kiện, vinh danh, yêu cầu chỉnh sửa,
   album và media.

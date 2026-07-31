@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
 
-const DATABASE_NAME = 'gia_pha_viet_local.db';
+const DATABASE_NAME = 'gia_pha_viet_testapp.db';
 const DATABASE_VERSION = 1;
 const PASSWORD_SALT = 'gia-pha-viet-testapp-v1';
 

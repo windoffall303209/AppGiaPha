@@ -1,6 +1,6 @@
 # Kiểm kê chức năng nhánh `testapp`
 
-Ngày rà soát: 31/07/2026  
+Ngày rà soát: 31/07/2026
 Nguồn chuẩn: web nhánh `develop`, commit `a2a3d5f`.
 
 ## Đã chuyển sang database và API cục bộ
