@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   Alert,
   Image,
+  Linking,
   Pressable,
   ScrollView,
   Share,
@@ -135,19 +136,25 @@ function ArticleDetail({ article, onBack, onEdit }: { article: Article; onBack: 
           {article.summary}
         </AppText>
         <View style={styles.divider} />
-        <AppText color={colors.textSecondary}>
-          {article.content || 'Bài viết chưa có nội dung chi tiết.'}
-        </AppText>
+        {article.coverUrl ? <Image source={{ uri: article.coverUrl }} style={styles.articleCover} /> : null}
+        {article.contentBlocks?.length ? article.contentBlocks.map((block, index) => {
+          if (block.type === 'image') return <Image key={`${block.type}-${index}`} source={{ uri: block.value }} style={styles.articleImage} />;
+          if (block.type === 'heading') return <AppText key={`${block.type}-${index}`} variant="heading2">{block.value}</AppText>;
+          return <AppText color={colors.textSecondary} key={`${block.type}-${index}`}>{block.value}</AppText>;
+        }) : <AppText color={colors.textSecondary}>{article.content || 'Bài viết chưa có nội dung chi tiết.'}</AppText>}
       </ScrollView>
     </View>
   );
 }
 
 function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => void; onEdit?: () => void }) {
-  const { activeFamily, canAddMember, refreshData } = useApp();
+  const { activeFamily, albums, canAddMember, currentUserId, deleteMedia, refreshData } = useApp();
   const [uploadedMedia, setUploadedMedia] = useState<MediaAsset[]>([]);
+  const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
   const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
-  const visibleItems = Math.min(album.itemCount, 12);
+  const currentAlbum = albums.find((item) => item.id === album.id) ?? album;
+  const media = [...(currentAlbum.media ?? []), ...uploadedMedia]
+    .filter((item, index, items) => !removedMediaIds.includes(item.id) && items.findIndex((candidate) => candidate.id === item.id) === index);
 
   const uploadMedia = async () => {
     if (!activeFamily) {
@@ -168,6 +175,24 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
     }
   };
 
+  const openMedia = async (item: MediaAsset) => {
+    try {
+      await Linking.openURL(item.publicUrl);
+    } catch {
+      Alert.alert('Không thể mở tệp', 'Đường dẫn tệp hiện không khả dụng.');
+    }
+  };
+
+  const removeMedia = (item: MediaAsset) => {
+    Alert.alert('Xóa tệp?', 'Tệp sẽ bị xóa khỏi album và kho lưu trữ.', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => void deleteMedia(item).then(() => {
+        setRemovedMediaIds((ids) => [...ids, item.id]);
+        setUploadedMedia((items) => items.filter((uploaded) => uploaded.id !== item.id));
+      }).catch((error) => Alert.alert('Không thể xóa tệp', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.')) },
+    ]);
+  };
+
   return (
     <View style={styles.container}>
       <ScreenHeader actionLabel={onEdit ? 'Sửa' : undefined} onAction={onEdit} onBack={onBack} title="Album" />
@@ -179,15 +204,15 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
           </AppText>
           <AppText color={colors.inverse}>{album.description}</AppText>
           <AppText color={colors.goldSoft} variant="caption">
-            {album.itemCount} ảnh và video ·{' '}
-            {album.visibility === 'INTERNAL' ? 'Nội bộ' : 'Công khai'}
+            {media.length} ảnh và video ·{' '}
+            {currentAlbum.visibility === 'INTERNAL' ? 'Nội bộ' : 'Công khai'}
           </AppText>
         </View>
 
         <View style={styles.albumHeading}>
           <AppText variant="heading2">Nội dung album</AppText>
           <AppText color={colors.textSecondary} variant="caption">
-            {`${(album.media?.length ?? 0) + uploadedMedia.length} tệp thực · Hiển thị ${visibleItems}/${album.itemCount}`}
+            {`${media.length} tệp đã đồng bộ`}
           </AppText>
         </View>
         {canAddMember ? (
@@ -205,48 +230,15 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
           </AppText>
         ) : null}
         <View style={styles.mediaGrid}>
-          {[...(album.media ?? []), ...uploadedMedia].map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={() =>
-                Alert.alert(
-                  item.kind === 'video' ? 'Video đã tải lên' : 'Ảnh đã tải lên',
-                  'Tệp đã được lưu trên kho lưu trữ của gia phả.',
-                )
-              }
-              style={styles.mediaTile}
-            >
-              {item.kind === 'image' ? (
-                <Image source={{ uri: item.publicUrl }} style={styles.mediaImage} />
-              ) : (
-                <View style={styles.videoTile}>
-                  <Ionicons color={colors.inverse} name="play-circle" size={40} />
-                </View>
-              )}
+          {media.map((item) => <View key={item.id} style={styles.mediaItem}>
+            <Pressable accessibilityLabel={`Mở ${item.kind === 'video' ? 'video' : 'ảnh'}`} onPress={() => void openMedia(item)} style={styles.mediaTile}>
+              {item.kind === 'image' ? <Image source={{ uri: item.publicUrl }} style={styles.mediaImage} /> : <View style={styles.videoTile}><Ionicons color={colors.inverse} name="play-circle" size={40} /></View>}
             </Pressable>
-          ))}
-          {Array.from({ length: Math.max(0, visibleItems - (album.media?.length ?? 0) - uploadedMedia.length) }, (_, index) => (
-            <Pressable
-              key={index}
-              onPress={() =>
-                Alert.alert(
-                  `Ảnh ${index + 1}`,
-                  'Tệp minh họa. Ảnh thật sẽ được đồng bộ khi kết nối kho lưu trữ.',
-                )
-              }
-              style={[
-                styles.mediaTile,
-                { backgroundColor: index % 2 ? colors.goldSoft : colors.muted },
-              ]}
-            >
-              <Ionicons
-                color={index % 2 ? colors.brand : colors.textSecondary}
-                name={index % 4 === 3 ? 'videocam-outline' : 'image-outline'}
-                size={28}
-              />
-            </Pressable>
-          ))}
+            {item.caption ? <AppText numberOfLines={1} style={styles.mediaCaption} variant="caption">{item.caption}</AppText> : null}
+            {item.ownerId === currentUserId ? <Pressable accessibilityLabel="Xóa tệp" onPress={() => removeMedia(item)} style={styles.removeMedia}><Ionicons color={colors.inverse} name="trash-outline" size={15} /></Pressable> : null}
+          </View>)}
         </View>
+        {!media.length ? <View style={styles.emptyMedia}><Ionicons color={colors.textSecondary} name="images-outline" size={30} /><AppText color={colors.textSecondary}>Album chưa có tệp. Thành viên quản trị có thể tải ảnh hoặc video lên.</AppText></View> : null}
       </ScrollView>
     </View>
   );
@@ -364,6 +356,8 @@ const styles = StyleSheet.create({
     height: 2,
     width: 48,
   },
+  articleCover: { borderRadius: radii.lg, height: 210, width: '100%' },
+  articleImage: { borderRadius: radii.md, height: 220, width: '100%' },
   albumHero: {
     borderRadius: radii.xl,
     gap: spacing.sm,
@@ -381,13 +375,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
+  mediaItem: { position: 'relative', width: '31.7%' },
   mediaTile: {
     alignItems: 'center',
     aspectRatio: 1,
     borderRadius: radii.md,
     justifyContent: 'center',
     overflow: 'hidden',
-    width: '31.7%',
+    width: '100%',
   },
   mediaImage: {
     height: '100%',
@@ -400,4 +395,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '100%',
   },
+  mediaCaption: { marginTop: spacing.xs },
+  removeMedia: { alignItems: 'center', backgroundColor: colors.error, borderRadius: radii.round, height: 28, justifyContent: 'center', position: 'absolute', right: spacing.xs, top: spacing.xs, width: 28 },
+  emptyMedia: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.lg, borderWidth: 1, gap: spacing.sm, padding: spacing.xl },
 });
