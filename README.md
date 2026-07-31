@@ -40,21 +40,17 @@ Yêu cầu Node.js từ `22.13`, Android Studio và thiết bị/emulator đã b
 
 ```powershell
 npm install
-$env:NODE_ENV = "development"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-npm run run:android
+npm run android
 ```
 
-Với điện thoại thật kết nối USB, có thể dùng lệnh một bước:
+`npm run android`, `npm run run:android` và `npm run run:android:device` đều chạy
+cùng một quy trình độc lập: tự nhận diện kiến trúc CPU của thiết bị, build APK
+release, cài đặt rồi mở ứng dụng.
 
-```powershell
-npm run run:android:device
-```
-
-Lệnh này tự nhận diện kiến trúc CPU của thiết bị, tạo APK release tương ứng, đóng gói
-sẵn JavaScript bundle, cài lên thiết bị và mở ứng dụng. Lệnh dùng được cho cả emulator
-`x86_64` và điện thoại ARM. Sau khi cài xong có thể rút USB, tắt Metro và sử dụng
-không cần mạng. App cũng không cần API `3000` hay backend website.
+APK chứa sẵn JavaScript bundle, API cục bộ và database SQLite. Ứng dụng không kết
+nối máy chủ phát triển, không gọi backend website và không cần cấu hình địa chỉ IP
+của máy tính. Lệnh dùng được cho cả emulator `x86_64` và điện thoại ARM.
 
 Có thể bỏ qua build khi APK mới nhất đã tồn tại:
 
@@ -62,28 +58,23 @@ Có thể bỏ qua build khi APK mới nhất đã tồn tại:
 powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1 -SkipBuild
 ```
 
-APK release được tạo bởi lệnh trên chạy độc lập. Chỉ lệnh `npm run run:android`
-và APK debug dành cho phát triển mới cần Metro.
-
 ## Kiểm tra và build
 
 ```powershell
 npm run typecheck
 npm run doctor
+npm run build:android
 npm run build:android:standalone
-npm run build:android:debug
 ```
 
-APK độc lập được tạo tại
-`android/app/build/outputs/apk/release/app-release.apk`. APK debug được tạo tại
-`android/app/build/outputs/apk/debug/app-debug.apk` và không dùng để cài chạy
-độc lập.
+Hai lệnh build Android trên đều tạo APK release đa kiến trúc độc lập tại
+`android/app/build/outputs/apk/release/app-release.apk`.
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 
 Build trên EAS:
 
 ```powershell
-npm run build:android
+npm run build:android:eas
 npm run build:ios
 ```
 

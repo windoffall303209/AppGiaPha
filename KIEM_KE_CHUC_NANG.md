@@ -18,7 +18,8 @@ Nguồn chuẩn: web nhánh `develop`, commit `a2a3d5f`.
 - Expo SDK 57, React Native 0.86 và React 19.2.
 - `npm run typecheck` không có lỗi.
 - Expo Doctor đạt 20/20 kiểm tra.
-- Android Gradle `assembleDebug` được dùng để kiểm tra module native.
+- Android Gradle `assembleRelease` đóng gói JavaScript bundle và SQLite vào APK độc lập.
+- Các lệnh Android mặc định chỉ build/cài bản release, không khởi động máy chủ phát triển.
 - Không cần `EXPO_PUBLIC_API_URL`, backend NestJS hoặc PostgreSQL khi chạy app.
 
 ## Giới hạn giữ theo schema web

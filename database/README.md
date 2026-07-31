@@ -7,12 +7,8 @@ Nhánh Android `testapp` không chạy PostgreSQL và không thực thi file SQL
 File chỉ dùng để đối chiếu tên bảng, tên cột, khóa ngoại, chỉ mục và dữ liệu mẫu.
 Schema thực thi trên thiết bị nằm tại `src/services/localDatabase.ts`.
 
-Nếu cần kiểm tra độc lập bản PostgreSQL, chỉ chạy file trên database phát triển
-đã sao lưu vì script có lệnh `DROP TABLE`:
-
-```powershell
-psql -h localhost -p 5432 -U postgres -d gia_pha_db -f database/db_full_current_project_seed.sql
-```
+Ứng dụng không đọc cấu hình kết nối PostgreSQL. File SQL có lệnh `DROP TABLE`, vì
+vậy chỉ dùng để đối chiếu schema và không được thực thi trong quy trình chạy app.
 
 Tài khoản mẫu trong cả bản tham chiếu và SQLite của app:
 
