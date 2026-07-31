@@ -2,8 +2,16 @@ import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'gia_pha_viet_testapp.db';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const PASSWORD_SALT = 'gia-pha-viet-testapp-v1';
+const LEGACY_NGUYEN_DESCRIPTION =
+  'Database SQLite độc lập, giữ cấu trúc và tên trường giống dự án web.';
+const LEGACY_TRAN_DESCRIPTION =
+  'Gia đình mẫu thứ hai để kiểm thử dữ liệu tách biệt theo familyId.';
+const NGUYEN_DESCRIPTION =
+  'Nơi lưu giữ lịch sử, truyền thống và những câu chuyện của dòng họ Nguyễn.';
+const TRAN_DESCRIPTION =
+  'Nơi con cháu dòng họ Trần cùng gìn giữ cội nguồn và kết nối các thế hệ.';
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | undefined;
 
@@ -275,7 +283,7 @@ async function seedDatabase(db: SQLite.SQLiteDatabase) {
       1,
       'Gia phả họ Nguyễn',
       'Thôn Đông, Hà Nội',
-      'Database SQLite độc lập, giữ cấu trúc và tên trường giống dự án web.',
+      NGUYEN_DESCRIPTION,
       3,
       11,
       'https://images.unsplash.com/photo-1528642474498-1af0c17fd8c3?auto=format&fit=crop&w=1200&q=80',
@@ -287,7 +295,7 @@ async function seedDatabase(db: SQLite.SQLiteDatabase) {
       2,
       'Gia phả họ Trần',
       'Nam Định',
-      'Gia đình mẫu thứ hai để kiểm thử dữ liệu tách biệt theo familyId.',
+      TRAN_DESCRIPTION,
       2,
       2,
       now,
@@ -423,6 +431,30 @@ async function seedDatabase(db: SQLite.SQLiteDatabase) {
   });
 }
 
+async function migrateDatabase(
+  db: SQLite.SQLiteDatabase,
+  currentVersion: number,
+) {
+  if (currentVersion < 2) {
+    await db.withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.runAsync(
+        'UPDATE families SET description = ?, "updatedAt" = CURRENT_TIMESTAMP WHERE description = ?',
+        NGUYEN_DESCRIPTION,
+        LEGACY_NGUYEN_DESCRIPTION,
+      );
+      await transaction.runAsync(
+        'UPDATE families SET description = ?, "updatedAt" = CURRENT_TIMESTAMP WHERE description = ?',
+        TRAN_DESCRIPTION,
+        LEGACY_TRAN_DESCRIPTION,
+      );
+    });
+  }
+
+  if (currentVersion < DATABASE_VERSION) {
+    await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
+  }
+}
+
 export async function getLocalDatabase() {
   databasePromise ??= (async () => {
     const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
@@ -430,10 +462,8 @@ export async function getLocalDatabase() {
     const version = await db.getFirstAsync<{ user_version: number }>(
       'PRAGMA user_version',
     );
-    if ((version?.user_version ?? 0) < DATABASE_VERSION) {
-      await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
-    }
     await seedDatabase(db);
+    await migrateDatabase(db, version?.user_version ?? 0);
     return db;
   })();
   return databasePromise;
