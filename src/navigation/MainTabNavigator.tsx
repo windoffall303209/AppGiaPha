@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBar } from '../components/BottomTabBar';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
+import { ActivityEditorScreen } from '../screens/ActivityEditorScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AccountNavigator } from './AccountNavigator';
@@ -58,6 +59,9 @@ function ActivitiesNavigator() {
         {({ navigation }) => (
           <ScreenShell withinTab>
             <ActivitiesScreen
+              onCreate={(kind) =>
+                navigation.navigate('ActivityEditor', { kind: kind === 'events' ? 'event' : kind === 'articles' ? 'article' : 'album' })
+              }
               onOpenAlbum={(item) =>
                 navigation.navigate('ActivityDetail', {
                   selection: { kind: 'album', item },
@@ -82,7 +86,20 @@ function ActivitiesNavigator() {
           <ScreenShell>
             <ActivityDetailScreen
               onBack={() => navigation.goBack()}
+              onEdit={(selection) => navigation.navigate('ActivityEditor', { kind: selection.kind, selection })}
               selection={route.params.selection}
+            />
+          </ScreenShell>
+        )}
+      </ActivitiesStack.Screen>
+      <ActivitiesStack.Screen name="ActivityEditor">
+        {({ navigation, route }) => (
+          <ScreenShell>
+            <ActivityEditorScreen
+              kind={route.params.kind}
+              selection={route.params.selection}
+              onBack={() => navigation.goBack()}
+              onSaved={() => navigation.popToTop()}
             />
           </ScreenShell>
         )}

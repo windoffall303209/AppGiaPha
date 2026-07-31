@@ -1,6 +1,7 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
 
 import { ActivitySelection } from '../screens/ActivityDetailScreen';
+import { ActivityEditorKind } from '../screens/ActivityEditorScreen';
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -22,6 +23,7 @@ export type FamilyStackParamList = {
 export type ActivitiesStackParamList = {
   Activities: undefined;
   ActivityDetail: { selection: ActivitySelection };
+  ActivityEditor: { kind: ActivityEditorKind; selection?: ActivitySelection };
 };
 
 export type NotificationsStackParamList = {

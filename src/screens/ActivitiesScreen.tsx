@@ -14,14 +14,16 @@ interface ActivitiesScreenProps {
   onOpenEvent: (event: FamilyEvent) => void;
   onOpenArticle: (article: Article) => void;
   onOpenAlbum: (album: Album) => void;
+  onCreate: (kind: ActivityTab) => void;
 }
 
 export function ActivitiesScreen({
   onOpenEvent,
   onOpenArticle,
   onOpenAlbum,
+  onCreate,
 }: ActivitiesScreenProps) {
-  const { albums, articles, events } = useApp();
+  const { albums, articles, events, canAddMember } = useApp();
   const [activeTab, setActiveTab] = useState<ActivityTab>('events');
   const [query, setQuery] = useState('');
   const normalizedQuery = query.trim().toLocaleLowerCase('vi');
@@ -54,9 +56,11 @@ export function ActivitiesScreen({
   return (
     <View style={styles.container}>
       <ScreenHeader
-        actionLabel={activeTab === 'events' ? 'Lịch tháng' : undefined}
+        actionLabel={canAddMember ? 'Tạo' : activeTab === 'events' ? 'Lịch tháng' : undefined}
         onAction={
-          activeTab === 'events'
+          canAddMember
+            ? () => onCreate(activeTab)
+            : activeTab === 'events'
             ? () => Alert.alert('Lịch tháng', 'Chế độ lịch tháng sẽ đồng bộ với lịch âm.')
             : undefined
         }

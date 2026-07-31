@@ -26,25 +26,28 @@ export type ActivitySelection =
 interface ActivityDetailScreenProps {
   selection: ActivitySelection;
   onBack: () => void;
+  onEdit?: (selection: ActivitySelection) => void;
 }
 
 export function ActivityDetailScreen({
   selection,
   onBack,
+  onEdit,
 }: ActivityDetailScreenProps) {
+  const { canAddMember } = useApp();
   if (selection.kind === 'event') {
-    return <EventDetail event={selection.item} onBack={onBack} />;
+    return <EventDetail event={selection.item} onBack={onBack} onEdit={canAddMember && onEdit ? () => onEdit(selection) : undefined} />;
   }
   if (selection.kind === 'article') {
-    return <ArticleDetail article={selection.item} onBack={onBack} />;
+    return <ArticleDetail article={selection.item} onBack={onBack} onEdit={canAddMember && onEdit ? () => onEdit(selection) : undefined} />;
   }
-  return <AlbumDetail album={selection.item} onBack={onBack} />;
+  return <AlbumDetail album={selection.item} onBack={onBack} onEdit={canAddMember && onEdit ? () => onEdit(selection) : undefined} />;
 }
 
-function EventDetail({ event, onBack }: { event: FamilyEvent; onBack: () => void }) {
+function EventDetail({ event, onBack, onEdit }: { event: FamilyEvent; onBack: () => void; onEdit?: () => void }) {
   return (
     <View style={styles.container}>
-      <ScreenHeader onBack={onBack} title="Chi tiết sự kiện" />
+      <ScreenHeader actionLabel={onEdit ? 'Sửa' : undefined} onAction={onEdit} onBack={onBack} title="Chi tiết sự kiện" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.eventHero}>
           <View style={styles.dateBlock}>
@@ -101,7 +104,7 @@ function EventDetail({ event, onBack }: { event: FamilyEvent; onBack: () => void
   );
 }
 
-function ArticleDetail({ article, onBack }: { article: Article; onBack: () => void }) {
+function ArticleDetail({ article, onBack, onEdit }: { article: Article; onBack: () => void; onEdit?: () => void }) {
   const shareArticle = () =>
     Share.share({
       title: article.title,
@@ -111,8 +114,8 @@ function ArticleDetail({ article, onBack }: { article: Article; onBack: () => vo
   return (
     <View style={styles.container}>
       <ScreenHeader
-        actionLabel="Chia sẻ"
-        onAction={() => void shareArticle()}
+        actionLabel={onEdit ? 'Sửa' : 'Chia sẻ'}
+        onAction={onEdit ?? (() => void shareArticle())}
         onBack={onBack}
         title="Bài viết"
       />
@@ -140,7 +143,7 @@ function ArticleDetail({ article, onBack }: { article: Article; onBack: () => vo
   );
 }
 
-function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
+function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => void; onEdit?: () => void }) {
   const { activeFamily, canAddMember, refreshData } = useApp();
   const [uploadedMedia, setUploadedMedia] = useState<MediaAsset[]>([]);
   const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
@@ -167,7 +170,7 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader onBack={onBack} title="Album" />
+      <ScreenHeader actionLabel={onEdit ? 'Sửa' : undefined} onAction={onEdit} onBack={onBack} title="Album" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.albumHero, { backgroundColor: album.accent }]}>
           <Ionicons color={colors.inverse} name="images-outline" size={44} />
