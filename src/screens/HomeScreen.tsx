@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '../components/AppText';
 import { Avatar } from '../components/Avatar';
@@ -54,6 +54,8 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       </View>
 
       <View style={styles.summary}>
+        {activeFamily?.dashboardImageUrl ? <Image source={{ uri: activeFamily.dashboardImageUrl }} style={styles.summaryImage} /> : null}
+        <View style={styles.summaryOverlay} />
         <AppText color={colors.goldSoft} variant="label">
           {activeFamily?.name?.toUpperCase() ?? 'GIA PHẢ VIỆT'}
         </AppText>
@@ -212,7 +214,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginHorizontal: spacing.lg,
     padding: spacing.xl,
+    overflow: 'hidden',
   },
+  summaryImage: { height: '100%', left: 0, opacity: 0.3, position: 'absolute', top: 0, width: '100%' },
+  summaryOverlay: { backgroundColor: colors.brand, height: '100%', left: 0, opacity: 0.55, position: 'absolute', top: 0, width: '100%' },
   summaryDivider: {
     backgroundColor: colors.gold,
     height: StyleSheet.hairlineWidth,
