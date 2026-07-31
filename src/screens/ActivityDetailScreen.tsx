@@ -4,10 +4,12 @@ import {
   Alert,
   Image,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -148,9 +150,12 @@ function ArticleDetail({ article, onBack, onEdit }: { article: Article; onBack: 
 }
 
 function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => void; onEdit?: () => void }) {
-  const { activeFamily, albums, canAddMember, currentUserId, deleteMedia, refreshData } = useApp();
+  const { activeFamily, albums, canAddMember, currentUserId, deleteMedia, refreshData, updateMediaCaption } = useApp();
   const [uploadedMedia, setUploadedMedia] = useState<MediaAsset[]>([]);
   const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
+  const [editingMedia, setEditingMedia] = useState<MediaAsset>();
+  const [caption, setCaption] = useState('');
+  const [savingCaption, setSavingCaption] = useState(false);
   const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
   const currentAlbum = albums.find((item) => item.id === album.id) ?? album;
   const media = [...(currentAlbum.media ?? []), ...uploadedMedia]
@@ -191,6 +196,25 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
         setUploadedMedia((items) => items.filter((uploaded) => uploaded.id !== item.id));
       }).catch((error) => Alert.alert('Không thể xóa tệp', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.')) },
     ]);
+  };
+
+  const editCaption = (item: MediaAsset) => {
+    setCaption(item.caption ?? '');
+    setEditingMedia(item);
+  };
+
+  const saveCaption = async () => {
+    if (!editingMedia) return;
+    setSavingCaption(true);
+    try {
+      await updateMediaCaption(editingMedia, caption);
+      setUploadedMedia((items) => items.map((item) => item.id === editingMedia.id ? { ...item, caption: caption.trim() || undefined } : item));
+      setEditingMedia(undefined);
+    } catch (error) {
+      Alert.alert('Không thể lưu mô tả', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.');
+    } finally {
+      setSavingCaption(false);
+    }
   };
 
   return (
@@ -235,11 +259,18 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
               {item.kind === 'image' ? <Image source={{ uri: item.publicUrl }} style={styles.mediaImage} /> : <View style={styles.videoTile}><Ionicons color={colors.inverse} name="play-circle" size={40} /></View>}
             </Pressable>
             {item.caption ? <AppText numberOfLines={1} style={styles.mediaCaption} variant="caption">{item.caption}</AppText> : null}
-            {item.ownerId === currentUserId ? <Pressable accessibilityLabel="Xóa tệp" onPress={() => removeMedia(item)} style={styles.removeMedia}><Ionicons color={colors.inverse} name="trash-outline" size={15} /></Pressable> : null}
+            {item.ownerId === currentUserId ? <><Pressable accessibilityLabel="Sửa mô tả tệp" onPress={() => editCaption(item)} style={styles.editMedia}><Ionicons color={colors.inverse} name="create-outline" size={15} /></Pressable><Pressable accessibilityLabel="Xóa tệp" onPress={() => removeMedia(item)} style={styles.removeMedia}><Ionicons color={colors.inverse} name="trash-outline" size={15} /></Pressable></> : null}
           </View>)}
         </View>
         {!media.length ? <View style={styles.emptyMedia}><Ionicons color={colors.textSecondary} name="images-outline" size={30} /><AppText color={colors.textSecondary}>Album chưa có tệp. Thành viên quản trị có thể tải ảnh hoặc video lên.</AppText></View> : null}
       </ScrollView>
+      <Modal animationType="fade" onRequestClose={() => setEditingMedia(undefined)} transparent visible={Boolean(editingMedia)}>
+        <View style={styles.modalOverlay}><View style={styles.captionModal}>
+          <AppText variant="heading2">Mô tả tệp</AppText>
+          <TextInput autoFocus multiline maxLength={300} onChangeText={setCaption} placeholder="Ghi chú cho ảnh hoặc video" placeholderTextColor={colors.textSecondary} style={styles.captionInput} value={caption} />
+          <View style={styles.modalActions}><Pressable onPress={() => setEditingMedia(undefined)} style={styles.modalButton}><AppText color={colors.textSecondary} variant="bodyMedium">Hủy</AppText></Pressable><Pressable disabled={savingCaption} onPress={() => void saveCaption()} style={[styles.modalButton, styles.modalPrimary, savingCaption && styles.disabled]}><AppText color={colors.inverse} variant="bodyMedium">{savingCaption ? 'Đang lưu…' : 'Lưu mô tả'}</AppText></Pressable></View>
+        </View></View>
+      </Modal>
     </View>
   );
 }
@@ -396,6 +427,14 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   mediaCaption: { marginTop: spacing.xs },
+  editMedia: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: radii.round, height: 28, justifyContent: 'center', position: 'absolute', right: 40, top: spacing.xs, width: 28 },
   removeMedia: { alignItems: 'center', backgroundColor: colors.error, borderRadius: radii.round, height: 28, justifyContent: 'center', position: 'absolute', right: spacing.xs, top: spacing.xs, width: 28 },
   emptyMedia: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.lg, borderWidth: 1, gap: spacing.sm, padding: spacing.xl },
+  modalOverlay: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.48)', flex: 1, justifyContent: 'center', padding: spacing.xl },
+  captionModal: { backgroundColor: colors.surface, borderRadius: radii.lg, gap: spacing.lg, padding: spacing.xl, width: '100%' },
+  captionInput: { backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, color: colors.text, fontFamily: 'Inter_400Regular', minHeight: 120, padding: spacing.md, textAlignVertical: 'top' },
+  modalActions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
+  modalButton: { alignItems: 'center', borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, minWidth: 92, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  modalPrimary: { backgroundColor: colors.brand, borderColor: colors.brand },
+  disabled: { opacity: 0.65 },
 });
