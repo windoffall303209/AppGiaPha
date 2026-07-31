@@ -71,6 +71,26 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npm run run:android
 ```
 
+Với điện thoại thật kết nối USB, dùng lệnh một bước sau:
+
+```powershell
+npm run run:android:device
+```
+
+Lệnh này build APK `arm64-v8a`, cài lên máy, tự mở Metro và tạo `adb reverse`
+cho cả cổng Metro `8081` lẫn API `3000`. Vì vậy API trên máy tính được truy cập
+qua `http://127.0.0.1:3000/api`, không cần tìm IP LAN. Có thể đổi URL hoặc ABI:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1 `
+  -ApiUrl "https://api.example.com/api" `
+  -Architectures "arm64-v8a"
+```
+
+APK debug cần Metro đang chạy nên không phải bản cài độc lập. Muốn đăng nhập,
+backend NestJS và PostgreSQL của web cũng phải đang chạy. Tắt Metro hoặc chỉ
+chép APK debug sang máy khác sẽ dẫn đến lỗi không tải được JavaScript bundle.
+
 Kiểm tra trước khi tạo bản cài:
 
 ```powershell
@@ -83,8 +103,9 @@ APK debug được tạo tại `android/app/build/outputs/apk/debug/app-debug.ap
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 
 Lệnh `build:android:debug` tự tìm Android SDK tại `ANDROID_HOME`,
-`ANDROID_SDK_ROOT` hoặc thư mục mặc định của Android Studio trên Windows. Vì
-vậy lỗi `SDK location not found` sau khi prebuild sẽ không còn xảy ra.
+`ANDROID_SDK_ROOT` hoặc thư mục mặc định của Android Studio trên Windows. Script
+dừng daemon cũ và giới hạn một Gradle worker để tránh các tác vụ native cùng
+ghi/xóa đầu ra build trên Windows.
 
 ## EAS Build
 
