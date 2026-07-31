@@ -408,8 +408,8 @@ export const backendService = {
     const { data: userData, error: userError } = await client.auth.getUser();
     throwOnError(userError);
     if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING'), created_by: userData.user.id };
-    const query = event.id ? client.from('family_events').update(payload).eq('id', event.id) : client.from('family_events').insert(payload);
+    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING') };
+    const query = event.id ? client.from('family_events').update(payload).eq('id', event.id) : client.from('family_events').insert({ ...payload, created_by: userData.user.id });
     const { data, error } = await query.select('*').single();
     throwOnError(error);
     return mapEvent(data);
@@ -421,8 +421,8 @@ export const backendService = {
     throwOnError(userError);
     if (!userData.user) throw new Error('AUTH_REQUIRED');
     const status = article.status ?? 'DRAFT';
-    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, author_id: userData.user.id, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null };
-    const query = article.id ? client.from('posts').update(payload).eq('id', article.id) : client.from('posts').insert(payload);
+    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null };
+    const query = article.id ? client.from('posts').update(payload).eq('id', article.id) : client.from('posts').insert({ ...payload, author_id: userData.user.id });
     const { data, error } = await query.select('*').single();
     throwOnError(error);
     return mapArticle(data);
@@ -433,8 +433,8 @@ export const backendService = {
     const { data: userData, error: userError } = await client.auth.getUser();
     throwOnError(userError);
     if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const payload = { family_id: familyId, title: album.title.trim(), description: album.description?.trim() ?? '', visibility: album.visibility ?? 'INTERNAL', accent: album.accent ?? '#7A1F2B', created_by: userData.user.id };
-    const query = album.id ? client.from('albums').update(payload).eq('id', album.id) : client.from('albums').insert(payload);
+    const payload = { family_id: familyId, title: album.title.trim(), description: album.description?.trim() ?? '', visibility: album.visibility ?? 'INTERNAL', accent: album.accent ?? '#7A1F2B' };
+    const query = album.id ? client.from('albums').update(payload).eq('id', album.id) : client.from('albums').insert({ ...payload, created_by: userData.user.id });
     const { data, error } = await query.select('*').single();
     throwOnError(error);
     return mapAlbum(data);

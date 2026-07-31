@@ -25,6 +25,7 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
   const album = kind === 'album' ? current as Extract<ActivitySelection, { kind: 'album' }>['item'] | undefined : undefined;
   const [title, setTitle] = useState(current?.title ?? '');
   const [summary, setSummary] = useState(kind === 'article' ? article?.summary ?? '' : kind === 'album' ? album?.description ?? '' : event?.description ?? '');
+  const [content, setContent] = useState(article?.content ?? '');
   const [category, setCategory] = useState(article?.category ?? 'Tin tức');
   const [location, setLocation] = useState(event?.location ?? '');
   const [startsAt, setStartsAt] = useState(event?.startsAt?.slice(0, 16) ?? new Date(Date.now() + 86_400_000).toISOString().slice(0, 16));
@@ -38,7 +39,7 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
     setSaving(true);
     try {
       if (kind === 'event') await saveEvent({ id: current?.id, title, description: summary, location, startsAt: new Date(startsAt).toISOString(), visibility });
-      if (kind === 'article') await saveArticle({ id: current?.id, title, summary, content: summary, category, visibility, status: published ? 'PUBLISHED' : 'DRAFT' });
+      if (kind === 'article') await saveArticle({ id: current?.id, title, summary, content, category, visibility, status: published ? 'PUBLISHED' : 'DRAFT' });
       if (kind === 'album') await saveAlbum({ id: current?.id, title, description: summary, visibility, accent: album?.accent ?? '#7A1F2B' });
       onSaved();
     } catch (error) {
@@ -64,7 +65,8 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
         <Field label="Thời gian bắt đầu" value={startsAt} onChangeText={setStartsAt} placeholder="2026-08-18T08:00" />
         <Field label="Địa điểm" value={location} onChangeText={setLocation} placeholder="Từ đường dòng họ" />
       </> : null}
-      <Field label={kind === 'article' ? 'Tóm tắt và nội dung' : 'Mô tả'} value={summary} onChangeText={setSummary} placeholder="Nhập nội dung" multiline />
+      <Field label={kind === 'article' ? 'Tóm tắt' : 'Mô tả'} value={summary} onChangeText={setSummary} placeholder="Nhập nội dung" multiline />
+      {kind === 'article' ? <Field label="Nội dung chi tiết" value={content} onChangeText={setContent} placeholder="Soạn nội dung bài viết" multiline /> : null}
       <AppText variant="label">PHẠM VI HIỂN THỊ</AppText>
       <Choice value={visibility} onChange={(value) => setVisibility(value as 'PUBLIC' | 'INTERNAL')} options={[['INTERNAL', 'Nội bộ'], ['PUBLIC', 'Công khai']]} />
       {kind === 'article' ? <>
