@@ -35,6 +35,14 @@
           "cameraPermission": "Gia Phả Việt cần truy cập camera để bạn chụp ảnh cho hồ sơ và hoạt động gia đình.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ]
   }

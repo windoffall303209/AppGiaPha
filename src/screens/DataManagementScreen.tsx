@@ -77,7 +77,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
             onPress={() => void exportData()}
           />
           <DataAction
-            description="Tải lại thành viên, yêu cầu và thông báo mới nhất từ Supabase."
+            description="Tải lại thành viên, hoạt động và yêu cầu mới nhất từ REST API của website."
             icon="refresh-outline"
             label="Đồng bộ dữ liệu"
             onPress={synchronizeData}
