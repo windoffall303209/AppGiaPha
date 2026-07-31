@@ -1,13 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { LocalApiError, localApiRequest } from './localApi';
+
 const SESSION_KEY = 'gia-pha-viet-api-session';
-const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 
-export const API_BASE_URL = (
-  configuredUrl || (__DEV__ ? 'http://10.0.2.2:3000/api' : '')
-).replace(/\/+$/, '');
-
-export const isApiConfigured = Boolean(API_BASE_URL);
+export const API_BASE_URL = 'local://gia-pha-viet';
+export const isApiConfigured = true;
 
 export interface ApiUser {
   id: number;
@@ -37,35 +35,6 @@ export class ApiError extends Error {
 
 let cachedSession: ApiSession | null | undefined;
 let refreshPromise: Promise<ApiSession | null> | undefined;
-
-function requireApiUrl() {
-  if (!API_BASE_URL) {
-    throw new Error(
-      'Thiếu EXPO_PUBLIC_API_URL. Hãy cấu hình địa chỉ REST API của website.',
-    );
-  }
-  return API_BASE_URL;
-}
-
-function apiMessage(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const message = (payload as { message?: unknown }).message;
-  if (Array.isArray(message)) return message.join('\n');
-  if (typeof message === 'string') return message;
-  const error = (payload as { error?: unknown }).error;
-  return typeof error === 'string' ? error : fallback;
-}
-
-async function parseResponse(response: Response) {
-  if (response.status === 204) return undefined;
-  const text = await response.text();
-  if (!text) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
 
 export async function getApiSession() {
   if (cachedSession !== undefined) return cachedSession;
@@ -104,21 +73,17 @@ async function refreshApiSession() {
   refreshPromise = (async () => {
     const session = await getApiSession();
     if (!session?.refreshToken) return null;
-
-    const response = await fetch(`${requireApiUrl()}/auth/refresh-token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: session.refreshToken }),
-    });
-    const payload = await parseResponse(response);
-    if (!response.ok) {
+    try {
+      const nextSession = await localApiRequest<ApiSession>('/auth/refresh-token', {
+        method: 'POST',
+        body: { refreshToken: session.refreshToken },
+      });
+      await saveApiSession(nextSession);
+      return nextSession;
+    } catch {
       await clearApiSession();
       return null;
     }
-
-    const nextSession = payload as ApiSession;
-    await saveApiSession(nextSession);
-    return nextSession;
   })().finally(() => {
     refreshPromise = undefined;
   });
@@ -141,67 +106,32 @@ export async function apiRequest<T>(
   const {
     method = 'GET',
     body,
-    headers = {},
     auth = true,
     retryAfterRefresh = true,
   } = options;
   const session = auth ? await getApiSession() : null;
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  const requestHeaders: Record<string, string> = { ...headers };
 
-  if (body !== undefined && !isFormData) {
-    requestHeaders['Content-Type'] ??= 'application/json';
-  }
-  if (session?.accessToken) {
-    requestHeaders.Authorization = `Bearer ${session.accessToken}`;
-  }
-
-  let response: Response;
   try {
-    response = await fetch(
-      `${requireApiUrl()}${path.startsWith('/') ? path : `/${path}`}`,
-      {
-        method,
-        headers: requestHeaders,
-        body:
-          body === undefined
-            ? undefined
-            : isFormData
-              ? (body as FormData)
-              : JSON.stringify(body),
-      },
-    );
-  } catch {
-    throw new Error(
-      `Không thể kết nối API tại ${API_BASE_URL}. Hãy kiểm tra backend và địa chỉ mạng.`,
-    );
-  }
-
-  if (response.status === 401 && auth && retryAfterRefresh) {
-    const refreshed = await refreshApiSession();
-    if (refreshed) {
-      return apiRequest<T>(path, {
-        ...options,
-        retryAfterRefresh: false,
-      });
+    return await localApiRequest<T>(path, { method, body, session });
+  } catch (error) {
+    if (
+      error instanceof LocalApiError &&
+      error.status === 401 &&
+      auth &&
+      retryAfterRefresh
+    ) {
+      const refreshed = await refreshApiSession();
+      if (refreshed) {
+        return apiRequest<T>(path, { ...options, retryAfterRefresh: false });
+      }
     }
+    if (error instanceof LocalApiError) {
+      throw new ApiError(error.message, error.status, error.details);
+    }
+    throw error;
   }
-
-  const payload = await parseResponse(response);
-  if (!response.ok) {
-    throw new ApiError(
-      apiMessage(payload, `API trả về lỗi ${response.status}.`),
-      response.status,
-      payload,
-    );
-  }
-  return payload as T;
 }
 
 export function resolveApiAssetUrl(value?: string | null) {
-  if (!value) return undefined;
-  if (/^(https?:|data:|file:|content:)/i.test(value)) return value;
-  const origin = API_BASE_URL.replace(/\/api$/, '');
-  return `${origin}${value.startsWith('/') ? value : `/${value}`}`;
+  return value || undefined;
 }
-
