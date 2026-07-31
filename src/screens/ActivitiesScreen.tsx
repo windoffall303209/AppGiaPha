@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from '../components/AppText';
+import { AppButton } from '../components/AppButton';
 import { EventCard } from '../components/EventCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SegmentedTabs } from '../components/SegmentedTabs';
@@ -15,6 +16,7 @@ interface ActivitiesScreenProps {
   onOpenArticle: (article: Article) => void;
   onOpenAlbum: (album: Album) => void;
   onCreate: (kind: ActivityTab) => void;
+  onOpenCalendar: () => void;
 }
 
 export function ActivitiesScreen({
@@ -22,6 +24,7 @@ export function ActivitiesScreen({
   onOpenArticle,
   onOpenAlbum,
   onCreate,
+  onOpenCalendar,
 }: ActivitiesScreenProps) {
   const { albums, articles, events, canAddMember } = useApp();
   const [activeTab, setActiveTab] = useState<ActivityTab>('events');
@@ -56,13 +59,11 @@ export function ActivitiesScreen({
   return (
     <View style={styles.container}>
       <ScreenHeader
-        actionLabel={canAddMember ? 'Tạo' : activeTab === 'events' ? 'Lịch tháng' : undefined}
+        actionLabel={activeTab === 'events' ? 'Lịch' : canAddMember ? 'Tạo' : undefined}
         onAction={
-          canAddMember
-            ? () => onCreate(activeTab)
-            : activeTab === 'events'
-            ? () => Alert.alert('Lịch tháng', 'Chế độ lịch tháng sẽ đồng bộ với lịch âm.')
-            : undefined
+          activeTab === 'events'
+            ? onOpenCalendar
+            : canAddMember ? () => onCreate(activeTab) : undefined
         }
         title="Hoạt động"
       />
@@ -100,7 +101,7 @@ export function ActivitiesScreen({
       </View>
 
       {activeTab === 'events' ? (
-        <EventList events={filteredEvents} onOpen={onOpenEvent} />
+        <EventList canCreate={canAddMember} events={filteredEvents} onCreate={() => onCreate('events')} onOpen={onOpenEvent} />
       ) : activeTab === 'articles' ? (
         <ArticleList articles={filteredArticles} onOpen={onOpenArticle} />
       ) : (
@@ -113,13 +114,18 @@ export function ActivitiesScreen({
 function EventList({
   events: visibleEvents,
   onOpen,
+  onCreate,
+  canCreate,
 }: {
   events: FamilyEvent[];
   onOpen: (event: FamilyEvent) => void;
+  onCreate: () => void;
+  canCreate: boolean;
 }) {
   const today = new Date().toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {canCreate ? <AppButton icon="add-outline" label="Tạo sự kiện" onPress={onCreate} variant="outline" /> : null}
       <View style={styles.today}>
         <View style={styles.todayCopy}>
           <AppText color={colors.goldSoft} variant="label">

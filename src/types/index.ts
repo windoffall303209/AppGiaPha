@@ -118,6 +118,33 @@ export interface FamilyEvent {
   startsAt?: string;
   endsAt?: string;
   status?: 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
+  eventType?: EventType;
+  inputCalendar?: 'SOLAR' | 'LUNAR';
+  recurrence?: EventRecurrence;
+  reminders?: EventReminder[];
+  sendNotification?: boolean;
+  cancelReason?: string;
+}
+
+export type EventType =
+  | 'DEATH_ANNIVERSARY'
+  | 'FAMILY_MEETING'
+  | 'WEDDING'
+  | 'LONGEVITY_CELEBRATION'
+  | 'ANNIVERSARY'
+  | 'SCHOLARSHIP'
+  | 'OTHER';
+
+export interface EventRecurrence {
+  frequency: 'NONE' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+  interval: number;
+  endDate?: string;
+}
+
+export interface EventReminder {
+  id: string;
+  minutesBefore: number;
+  label: string;
 }
 
 export interface Article {

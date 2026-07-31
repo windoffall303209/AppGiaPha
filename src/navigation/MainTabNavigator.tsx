@@ -5,6 +5,7 @@ import { BottomTabBar } from '../components/BottomTabBar';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
 import { ActivityEditorScreen } from '../screens/ActivityEditorScreen';
+import { EventCalendarScreen } from '../screens/EventCalendarScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AccountNavigator } from './AccountNavigator';
@@ -62,6 +63,7 @@ function ActivitiesNavigator() {
               onCreate={(kind) =>
                 navigation.navigate('ActivityEditor', { kind: kind === 'events' ? 'event' : kind === 'articles' ? 'article' : 'album' })
               }
+              onOpenCalendar={() => navigation.navigate('EventCalendar')}
               onOpenAlbum={(item) =>
                 navigation.navigate('ActivityDetail', {
                   selection: { kind: 'album', item },
@@ -100,6 +102,16 @@ function ActivitiesNavigator() {
               selection={route.params.selection}
               onBack={() => navigation.goBack()}
               onSaved={() => navigation.popToTop()}
+            />
+          </ScreenShell>
+        )}
+      </ActivitiesStack.Screen>
+      <ActivitiesStack.Screen name="EventCalendar">
+        {({ navigation }) => (
+          <ScreenShell>
+            <EventCalendarScreen
+              onBack={() => navigation.goBack()}
+              onOpenEvent={(item) => navigation.navigate('ActivityDetail', { selection: { kind: 'event', item } })}
             />
           </ScreenShell>
         )}

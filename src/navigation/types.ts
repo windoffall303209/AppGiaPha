@@ -25,6 +25,7 @@ export type ActivitiesStackParamList = {
   Activities: undefined;
   ActivityDetail: { selection: ActivitySelection };
   ActivityEditor: { kind: ActivityEditorKind; selection?: ActivitySelection };
+  EventCalendar: undefined;
 };
 
 export type NotificationsStackParamList = {
