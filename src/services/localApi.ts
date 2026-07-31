@@ -38,7 +38,7 @@ function objectBody(body: unknown): Row {
 
 function requiredUserId(session?: LocalApiSession | null) {
   const userId = session?.user?.id;
-  if (!userId) fail(401, 'Phiên đăng nhập cục bộ không hợp lệ.');
+  if (!userId) fail(401, 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.');
   return userId;
 }
 
@@ -594,7 +594,7 @@ async function handleResources(
   if (path === '/posts/uploads/images' && method === 'POST') {
     const parts = (body as any)?._parts as Array<[string, { uri?: string }]> | undefined;
     const uri = parts?.find(([name]) => name === 'image')?.[1]?.uri;
-    if (!uri) fail(400, 'Không tìm thấy ảnh cục bộ để lưu.');
+    if (!uri) fail(400, 'Ảnh đã chọn không còn khả dụng.');
     return { url: uri };
   }
 
@@ -621,5 +621,5 @@ export async function localApiRequest<T>(
   const resourceResult = await handleResources(db, path, method, body, userId);
   if (resourceResult !== null) return resourceResult as T;
 
-  fail(404, `API cục bộ chưa hỗ trợ ${method} ${path}.`);
+  fail(404, 'Tính năng này chưa được hỗ trợ.');
 }

@@ -128,7 +128,7 @@ export function RegisterScreen({ onBackToLogin }: RegisterScreenProps) {
                 />
               </View>
               <AppText color={colors.textSecondary} variant="caption">
-                Dùng địa chỉ email để đăng nhập giống website.
+                Địa chỉ email sẽ được dùng để đăng nhập và khôi phục tài khoản.
               </AppText>
             </View>
 

@@ -124,7 +124,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Không thể đọc database cục bộ.';
+  return error instanceof Error ? error.message : 'Không thể tải dữ liệu. Vui lòng thử lại.';
 }
 
 export function AppProvider({ children }: PropsWithChildren) {
@@ -141,7 +141,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const refreshData = useCallback(async () => {
     if (!isApiConfigured) {
       setBackendError(
-        'API cục bộ chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
+        'Dữ liệu chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
       );
       return;
     }
@@ -164,7 +164,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       if (!isApiConfigured) {
         if (mounted) {
           setBackendError(
-            'API cục bộ chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
+            'Dữ liệu chưa sẵn sàng. Hãy cài lại bản ứng dụng mới nhất.',
           );
           setHydrated(true);
         }

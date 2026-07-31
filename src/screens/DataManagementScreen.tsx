@@ -41,14 +41,14 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
   const synchronizeData = () => {
     Alert.alert(
       'Làm mới dữ liệu?',
-      'Ứng dụng sẽ đọc lại thành viên, yêu cầu và thông báo mới nhất từ database trên thiết bị.',
+      'Ứng dụng sẽ cập nhật lại danh sách thành viên, yêu cầu và thông báo mới nhất.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
           text: 'Làm mới',
           onPress: async () => {
             await refreshData();
-            Alert.alert('Đã làm mới', 'Dữ liệu mới nhất đã được đọc từ SQLite.');
+            Alert.alert('Đã làm mới', 'Dữ liệu đã được cập nhật.');
           },
         },
       ],
@@ -77,7 +77,7 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
             onPress={() => void exportData()}
           />
           <DataAction
-            description="Đọc lại thành viên, hoạt động và yêu cầu mới nhất từ database SQLite cục bộ."
+            description="Cập nhật lại thành viên, hoạt động và các yêu cầu mới nhất."
             icon="refresh-outline"
             label="Làm mới dữ liệu"
             onPress={synchronizeData}
@@ -89,8 +89,8 @@ export function DataManagementScreen({ onBack }: DataManagementScreenProps) {
             LƯU Ý
           </AppText>
           <AppText color={colors.textSecondary} variant="caption">
-            Bản sao hiện dùng định dạng JSON. Nhập dữ liệu Excel, GEDCOM và đồng bộ
-            đám mây chưa được hỗ trợ trong phiên bản độc lập này.
+            Bản sao hiện dùng định dạng JSON. Tính năng nhập dữ liệu Excel, GEDCOM
+            và đồng bộ đám mây sẽ được bổ sung trong phiên bản sau.
           </AppText>
         </View>
       </ScrollView>

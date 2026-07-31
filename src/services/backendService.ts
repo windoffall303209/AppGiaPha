@@ -889,19 +889,19 @@ export const backendService = {
 
   async createFamilyLinkRequest(_familyId: string, _memberId: string) {
     throw new Error(
-      'Backend web không có nghiệp vụ liên kết tài khoản với thành viên.',
+      'Tính năng liên kết tài khoản với thành viên chưa được hỗ trợ.',
     );
   },
 
   async reviewFamilyLinkRequest(_id: string, _approve: boolean) {
     throw new Error(
-      'Backend web không có nghiệp vụ duyệt liên kết tài khoản.',
+      'Tính năng duyệt liên kết tài khoản chưa được hỗ trợ.',
     );
   },
 
   async unlinkCurrentAccount(_familyId: string) {
     throw new Error(
-      'Backend web không có nghiệp vụ hủy liên kết tài khoản.',
+      'Tính năng hủy liên kết tài khoản chưa được hỗ trợ.',
     );
   },
 
