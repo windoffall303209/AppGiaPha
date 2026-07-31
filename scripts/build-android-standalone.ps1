@@ -32,7 +32,21 @@ if (-not $SkipPrebuild) {
   }
 }
 
-Set-Location (Join-Path $projectRoot 'android')
+$androidDirectory = Join-Path $projectRoot 'android'
+if (-not (Test-Path $androidDirectory)) {
+  throw "Android project was not found at $androidDirectory."
+}
+
+$localPropertiesPath = Join-Path $androidDirectory 'local.properties'
+$gradleSdkPath = $androidSdkPath.Replace('\', '/')
+[System.IO.File]::WriteAllText(
+  $localPropertiesPath,
+  "sdk.dir=$gradleSdkPath`n",
+  [System.Text.UTF8Encoding]::new($false)
+)
+Write-Host "Android SDK location saved to $localPropertiesPath"
+
+Set-Location $androidDirectory
 & .\gradlew.bat --stop
 $gradleArguments = @(
   ':app:assembleRelease'

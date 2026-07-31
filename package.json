@@ -34,7 +34,7 @@
   "scripts": {
     "android": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "ios": "expo run:ios",
-    "prebuild:android": "expo prebuild --platform android",
+    "prebuild:android": "powershell -ExecutionPolicy Bypass -File scripts/prebuild-android.ps1",
     "run:android": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "run:android:device": "powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1",
     "typecheck": "tsc --noEmit",
