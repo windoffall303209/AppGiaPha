@@ -14,8 +14,10 @@ interface HomeScreenProps {
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
   const { activeFamily, articles, currentProfile, currentUsername, events, familyMembers, unreadCount } = useApp();
-  const nextEvent = events.find((event) => !event.cancelled) ?? events[0];
+  const nextEvent = events.find((event) => !event.cancelled && event.status !== 'COMPLETED') ?? events.find((event) => !event.cancelled) ?? events[0];
   const latestArticle = articles.find((article) => article.status === 'PUBLISHED') ?? articles[0];
+  const generationCount = new Set(familyMembers.map((member) => member.generation)).size;
+  const branchCount = new Set(familyMembers.map((member) => member.branch.trim()).filter(Boolean)).size;
   const displayName = currentProfile.fullName || currentUsername;
   const initials = displayName
     .split(/\s+/)
@@ -65,8 +67,8 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
         <View style={styles.stats}>
           {[
             [String(familyMembers.length), 'Thành viên'],
-            ['8', 'Thế hệ'],
-            ['4', 'Chi nhánh'],
+            [String(generationCount), 'Thế hệ'],
+            [String(branchCount), 'Chi nhánh'],
           ].map(([value, label]) => (
             <View key={label} style={styles.stat}>
               <AppText color={colors.inverse} variant="heading2">

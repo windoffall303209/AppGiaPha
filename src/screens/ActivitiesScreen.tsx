@@ -10,6 +10,7 @@ import { SegmentedTabs } from '../components/SegmentedTabs';
 import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
 import { ActivityTab, Album, Article, FamilyEvent } from '../types';
+import { occursOnDate } from '../utils/calendar';
 
 interface ActivitiesScreenProps {
   onOpenEvent: (event: FamilyEvent) => void;
@@ -103,7 +104,7 @@ export function ActivitiesScreen({
       {activeTab === 'events' ? (
         <EventList canCreate={canAddMember} events={filteredEvents} onCreate={() => onCreate('events')} onOpen={onOpenEvent} />
       ) : activeTab === 'articles' ? (
-        <ArticleList articles={filteredArticles} onOpen={onOpenArticle} />
+        <ArticleList articles={canAddMember ? filteredArticles : filteredArticles.filter((article) => article.status === 'PUBLISHED')} onOpen={onOpenArticle} />
       ) : (
         <AlbumList albums={filteredAlbums} onOpen={onOpenAlbum} />
       )}
@@ -122,7 +123,14 @@ function EventList({
   onCreate: () => void;
   canCreate: boolean;
 }) {
-  const today = new Date().toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+  const todayDate = new Date();
+  const today = todayDate.toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
+  const todayEvents = visibleEvents.filter((event) => !event.cancelled && occursOnDate(event, todayDate));
+  const nextThirtyDays = visibleEvents.filter((event) => Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(todayDate);
+    date.setDate(todayDate.getDate() + index);
+    return !event.cancelled && occursOnDate(event, date);
+  }).some(Boolean));
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {canCreate ? <AppButton icon="add-outline" label="Tạo sự kiện" onPress={onCreate} variant="outline" /> : null}
@@ -132,7 +140,7 @@ function EventList({
             HÔM NAY · {today}
           </AppText>
           <AppText color={colors.inverse} variant="bodyMedium">
-            Không có sự kiện nào hôm nay
+            {todayEvents.length ? `${todayEvents.length} sự kiện diễn ra hôm nay` : 'Không có sự kiện nào hôm nay'}
           </AppText>
         </View>
         <Ionicons color={colors.goldSoft} name="sunny-outline" size={29} />
@@ -140,7 +148,7 @@ function EventList({
 
       <AppText variant="heading2">30 ngày tới</AppText>
       <View style={styles.list}>
-        {visibleEvents.map((event) => (
+        {nextThirtyDays.map((event) => (
           <EventCard
             event={event}
             key={event.id}
@@ -148,7 +156,7 @@ function EventList({
           />
         ))}
       </View>
-      {!visibleEvents.length ? <EmptyContent label="Không tìm thấy sự kiện" /> : null}
+      {!nextThirtyDays.length ? <EmptyContent label="Không có sự kiện trong 30 ngày tới" /> : null}
     </ScrollView>
   );
 }
