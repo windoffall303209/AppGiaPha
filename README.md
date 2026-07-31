@@ -72,6 +72,9 @@ Hai lệnh build Android trên đều tạo APK release đa kiến trúc độc 
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 Lệnh `npm run prebuild:android` tự tạo `android/local.properties` với đường dẫn
 Android SDK để có thể Sync/Build trực tiếp bằng Android Studio.
+Plugin `withEmbeddedAndroidBundle` buộc cả bản debug của Android Studio đóng gói
+JavaScript ngay trong APK và tắt chế độ hỗ trợ phát triển. Vì vậy thao tác Run/Build
+trực tiếp trong Android Studio cũng chạy độc lập như bản release.
 
 Build trên EAS:
 
