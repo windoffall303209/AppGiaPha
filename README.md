@@ -51,8 +51,10 @@ Với điện thoại thật kết nối USB, có thể dùng lệnh một bư�
 npm run run:android:device
 ```
 
-Lệnh này tạo APK debug `arm64-v8a`, cài lên điện thoại, mở Metro và chỉ chuyển
-tiếp cổng Metro `8081`. Không cần mở cổng API `3000` hay chạy backend website.
+Lệnh này tự nhận diện kiến trúc CPU của thiết bị, tạo APK release tương ứng, đóng gói
+sẵn JavaScript bundle, cài lên thiết bị và mở ứng dụng. Lệnh dùng được cho cả emulator
+`x86_64` và điện thoại ARM. Sau khi cài xong có thể rút USB, tắt Metro và sử dụng
+không cần mạng. App cũng không cần API `3000` hay backend website.
 
 Có thể bỏ qua build khi APK mới nhất đã tồn tại:
 
@@ -60,18 +62,22 @@ Có thể bỏ qua build khi APK mới nhất đã tồn tại:
 powershell -ExecutionPolicy Bypass -File scripts/run-android-device.ps1 -SkipBuild
 ```
 
-APK debug vẫn cần Metro để tải JavaScript bundle. Bản preview/production do EAS
-Build tạo ra có bundle đi kèm và database SQLite riêng nên chạy độc lập.
+APK release được tạo bởi lệnh trên chạy độc lập. Chỉ lệnh `npm run run:android`
+và APK debug dành cho phát triển mới cần Metro.
 
 ## Kiểm tra và build
 
 ```powershell
 npm run typecheck
 npm run doctor
+npm run build:android:standalone
 npm run build:android:debug
 ```
 
-APK debug được tạo tại `android/app/build/outputs/apk/debug/app-debug.apk`.
+APK độc lập được tạo tại
+`android/app/build/outputs/apk/release/app-release.apk`. APK debug được tạo tại
+`android/app/build/outputs/apk/debug/app-debug.apk` và không dùng để cài chạy
+độc lập.
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 
 Build trên EAS:
