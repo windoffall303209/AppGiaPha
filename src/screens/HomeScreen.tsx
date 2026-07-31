@@ -13,7 +13,7 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
-  const { articles, currentProfile, currentUsername, events, familyMembers, unreadCount } = useApp();
+  const { activeFamily, articles, currentProfile, currentUsername, events, familyMembers, unreadCount } = useApp();
   const nextEvent = events.find((event) => !event.cancelled) ?? events[0];
   const latestArticle = articles.find((article) => article.status === 'PUBLISHED') ?? articles[0];
   const displayName = currentProfile.fullName || currentUsername;
@@ -53,13 +53,13 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
 
       <View style={styles.summary}>
         <AppText color={colors.goldSoft} variant="label">
-          DÒNG HỌ NGUYỄN
+          {activeFamily?.name?.toUpperCase() ?? 'GIA PHẢ VIỆT'}
         </AppText>
         <AppText color={colors.inverse} variant="heading1">
-          Gia phả quê hương
+          {activeFamily?.name ?? 'Chưa chọn gia phả'}
         </AppText>
         <AppText color={colors.goldSoft} variant="caption">
-          Khởi nguồn tại Bắc Ninh · Lập phả năm 1926
+          {activeFamily ? `${activeFamily.origin || 'Chưa cập nhật quê quán'}${activeFamily.foundedYear ? ` · Lập phả năm ${activeFamily.foundedYear}` : ''}` : 'Hãy liên kết với một gia phả để bắt đầu'}
         </AppText>
         <View style={styles.summaryDivider} />
         <View style={styles.stats}>

@@ -117,12 +117,13 @@ function EventList({
   events: FamilyEvent[];
   onOpen: (event: FamilyEvent) => void;
 }) {
+  const today = new Date().toLocaleDateString('vi-VN', { day: 'numeric', month: 'numeric' });
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.today}>
         <View style={styles.todayCopy}>
           <AppText color={colors.goldSoft} variant="label">
-            HÔM NAY · 24 THÁNG 7
+            HÔM NAY · {today}
           </AppText>
           <AppText color={colors.inverse} variant="bodyMedium">
             Không có sự kiện nào hôm nay
