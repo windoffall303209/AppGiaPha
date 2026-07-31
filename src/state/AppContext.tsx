@@ -60,6 +60,7 @@ interface AppContextValue {
   currentUserId?: string;
   currentUsername: string;
   currentProfile: UserProfile;
+  families: Family[];
   activeFamily?: Family;
   notifications: AppNotification[];
   familyMembers: Member[];
@@ -73,6 +74,7 @@ interface AppContextValue {
   unreadCount: number;
   canAddMember: boolean;
   canReviewRequests: boolean;
+  canManageFamily: boolean;
   login: (username: string, password: string) => Promise<boolean>;
   register: (
     username: string,
@@ -85,6 +87,10 @@ interface AppContextValue {
     passwordConfirmation: string,
   ) => Promise<ChangePasswordResult>;
   updateProfile: (profile: UserProfile) => Promise<void>;
+  switchActiveFamily: (familyId: string) => Promise<void>;
+  createFamily: (input: Pick<Family, 'name' | 'code' | 'origin'> & Partial<Pick<Family, 'description' | 'foundedYear'>>) => Promise<Family>;
+  updateFamily: (family: Family) => Promise<Family>;
+  deleteFamily: (familyId: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -260,6 +266,28 @@ export function AppProvider({ children }: PropsWithChildren) {
     await refreshData();
   };
 
+  const switchActiveFamily = async (familyId: string) => {
+    await backendService.switchActiveFamily(familyId);
+    await refreshData();
+  };
+
+  const createFamily = async (input: Pick<Family, 'name' | 'code' | 'origin'> & Partial<Pick<Family, 'description' | 'foundedYear'>>) => {
+    const family = await backendService.createFamily(input);
+    await refreshData();
+    return family;
+  };
+
+  const updateFamily = async (family: Family) => {
+    const updated = await backendService.updateFamily(family);
+    await refreshData();
+    return updated;
+  };
+
+  const deleteFamily = async (familyId: string) => {
+    await backendService.deleteFamily(familyId);
+    await refreshData();
+  };
+
   const logout = async () => {
     try {
       await backendService.logout();
@@ -389,6 +417,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       currentUserId: workspace?.userId,
       currentUsername: workspace?.username ?? '',
       currentProfile: workspace?.profile ?? emptyProfile,
+      families: workspace?.families ?? [],
       activeFamily: workspace?.activeFamily,
       familyMembers: workspace?.members ?? [],
       familyLinkRequests: workspace?.linkRequests ?? [],
@@ -407,10 +436,15 @@ export function AppProvider({ children }: PropsWithChildren) {
         workspace?.profile.role ?? 'VIEWER',
       ),
       canReviewRequests: workspace?.profile.role === 'OWNER',
+      canManageFamily: workspace?.profile.role === 'OWNER',
       login,
       register,
       changePassword,
       updateProfile,
+      switchActiveFamily,
+      createFamily,
+      updateFamily,
+      deleteFamily,
       logout,
       refreshData,
       markAllNotificationsRead,

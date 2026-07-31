@@ -18,6 +18,7 @@ export interface WorkspaceData {
   userId: string;
   username: string;
   profile: UserProfile;
+  families: Family[];
   activeFamily?: Family;
   linkedMemberId?: string;
   members: Member[];
@@ -75,6 +76,18 @@ function mapMember(row: Record<string, any>, rows: Record<string, any>[]): Membe
           candidate.father_id === row.id || candidate.mother_id === row.id,
       )
       .map((candidate) => candidate.id),
+  };
+}
+
+function mapFamily(row: Record<string, any>, role: FamilyRole): Family {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    origin: row.origin,
+    foundedYear: row.founded_year ?? undefined,
+    description: row.description,
+    role,
   };
 }
 
@@ -195,30 +208,31 @@ export const backendService = {
       .single();
     throwOnError(profileError);
 
-    const { data: membershipRow, error: membershipError } = await client
+    const { data: membershipRows, error: membershipError } = await client
       .from('family_memberships')
       .select('family_id, role, linked_member_id, families(*)')
       .eq('user_id', user.id)
-      .order('joined_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order('joined_at', { ascending: true });
     throwOnError(membershipError);
 
-    const role = (membershipRow?.role ?? 'VIEWER') as FamilyRole;
-    const familyRow = Array.isArray(membershipRow?.families)
-      ? membershipRow.families[0]
-      : membershipRow?.families;
-    const activeFamily: Family | undefined = familyRow
-      ? {
-          id: familyRow.id,
-          code: familyRow.code,
-          name: familyRow.name,
-          origin: familyRow.origin,
-          foundedYear: familyRow.founded_year ?? undefined,
-          description: familyRow.description,
-          role,
-        }
-      : undefined;
+    const memberships = membershipRows ?? [];
+    const activeMembership =
+      memberships.find((membership: any) => membership.family_id === profileRow.active_family_id) ??
+      memberships[0];
+    const families = memberships
+      .map((membership: any) => {
+        const familyRow = Array.isArray(membership.families)
+          ? membership.families[0]
+          : membership.families;
+        return familyRow
+          ? mapFamily(familyRow, membership.role as FamilyRole)
+          : undefined;
+      })
+      .filter(Boolean) as Family[];
+    const role = (activeMembership?.role ?? 'VIEWER') as FamilyRole;
+    const activeFamily = families.find(
+      (family) => family.id === activeMembership?.family_id,
+    );
     const familyId = activeFamily?.id;
 
     const [
@@ -296,7 +310,7 @@ export const backendService = {
       hometown: profileRow.hometown,
       avatarUrl: profileRow.avatar_url ?? undefined,
       activeFamilyId: familyId,
-      linkedMemberId: membershipRow?.linked_member_id ?? undefined,
+      linkedMemberId: activeMembership?.linked_member_id ?? undefined,
       role,
     };
 
@@ -304,8 +318,9 @@ export const backendService = {
       userId: user.id,
       username: profileRow.username,
       profile,
+      families,
       activeFamily,
-      linkedMemberId: membershipRow?.linked_member_id ?? undefined,
+      linkedMemberId: activeMembership?.linked_member_id ?? undefined,
       members: memberRows.map((row) => mapMember(row, memberRows)),
       notifications: (notificationsResult.data ?? []).map((row: any) => ({
         id: row.id,
@@ -366,6 +381,55 @@ export const backendService = {
         avatar_url: profile.avatarUrl ?? null,
       })
       .eq('id', userData.user.id);
+    throwOnError(error);
+  },
+
+  async switchActiveFamily(familyId: string) {
+    const { error } = await requireSupabase().rpc('set_active_family', {
+      target_family_id: familyId,
+    });
+    throwOnError(error);
+  },
+
+  async createFamily(input: Pick<Family, 'name' | 'code' | 'origin'> & Partial<Pick<Family, 'description' | 'foundedYear'>>) {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('create_family', {
+      family_name: input.name,
+      family_code: input.code,
+      family_origin: input.origin,
+    });
+    throwOnError(error);
+    const created = Array.isArray(data) ? data[0] : data;
+    if (!created) throw new Error('FAMILY_CREATE_FAILED');
+    if (input.description || input.foundedYear) {
+      return this.updateFamily({
+        ...mapFamily(created, 'OWNER'),
+        description: input.description ?? '',
+        foundedYear: input.foundedYear,
+      });
+    }
+    return mapFamily(created, 'OWNER');
+  },
+
+  async updateFamily(family: Family) {
+    const { data, error } = await requireSupabase().rpc('update_owned_family', {
+      target_family_id: family.id,
+      family_name: family.name,
+      family_code: family.code,
+      family_origin: family.origin,
+      family_description: family.description,
+      family_founded_year: family.foundedYear ?? null,
+    });
+    throwOnError(error);
+    const updated = Array.isArray(data) ? data[0] : data;
+    if (!updated) throw new Error('FAMILY_UPDATE_FAILED');
+    return mapFamily(updated, family.role);
+  },
+
+  async deleteFamily(familyId: string) {
+    const { error } = await requireSupabase().rpc('delete_owned_family', {
+      target_family_id: familyId,
+    });
     throwOnError(error);
   },
 
