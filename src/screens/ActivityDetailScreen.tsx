@@ -133,12 +133,7 @@ function ArticleDetail({ article, onBack }: { article: Article; onBack: () => vo
         </AppText>
         <View style={styles.divider} />
         <AppText color={colors.textSecondary}>
-          Hoạt động được tổ chức với mong muốn kết nối các thế hệ, ghi nhận những
-          đóng góp tích cực và tiếp tục gìn giữ truyền thống tốt đẹp của dòng họ.
-        </AppText>
-        <AppText color={colors.textSecondary}>
-          Ban liên lạc sẽ tiếp tục cập nhật thông tin chi tiết. Thành viên có thể
-          theo dõi thông báo trong ứng dụng để không bỏ lỡ các nội dung mới.
+          {article.content || 'Bài viết chưa có nội dung chi tiết.'}
         </AppText>
       </ScrollView>
     </View>
@@ -146,7 +141,7 @@ function ArticleDetail({ article, onBack }: { article: Article; onBack: () => vo
 }
 
 function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
-  const { activeFamily, canAddMember } = useApp();
+  const { activeFamily, canAddMember, refreshData } = useApp();
   const [uploadedMedia, setUploadedMedia] = useState<MediaAsset[]>([]);
   const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
   const visibleItems = Math.min(album.itemCount, 12);
@@ -166,6 +161,7 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
     });
     if (uploaded) {
       setUploadedMedia((current) => [uploaded, ...current]);
+      await refreshData();
     }
   };
 
@@ -188,9 +184,7 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
         <View style={styles.albumHeading}>
           <AppText variant="heading2">Nội dung album</AppText>
           <AppText color={colors.textSecondary} variant="caption">
-            {uploadedMedia.length
-              ? `${uploadedMedia.length} tệp vừa tải lên`
-              : `Hiển thị ${visibleItems}/${album.itemCount}`}
+            {`${(album.media?.length ?? 0) + uploadedMedia.length} tệp thực · Hiển thị ${visibleItems}/${album.itemCount}`}
           </AppText>
         </View>
         {canAddMember ? (
@@ -208,7 +202,7 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
           </AppText>
         ) : null}
         <View style={styles.mediaGrid}>
-          {uploadedMedia.map((item) => (
+          {[...(album.media ?? []), ...uploadedMedia].map((item) => (
             <Pressable
               key={item.id}
               onPress={() =>
@@ -228,7 +222,7 @@ function AlbumDetail({ album, onBack }: { album: Album; onBack: () => void }) {
               )}
             </Pressable>
           ))}
-          {Array.from({ length: visibleItems }, (_, index) => (
+          {Array.from({ length: Math.max(0, visibleItems - (album.media?.length ?? 0) - uploadedMedia.length) }, (_, index) => (
             <Pressable
               key={index}
               onPress={() =>

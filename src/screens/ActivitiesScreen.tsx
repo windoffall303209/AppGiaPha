@@ -6,7 +6,7 @@ import { AppText } from '../components/AppText';
 import { EventCard } from '../components/EventCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SegmentedTabs } from '../components/SegmentedTabs';
-import { albums, articles, events } from '../data/mockData';
+import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
 import { ActivityTab, Album, Article, FamilyEvent } from '../types';
 
@@ -21,6 +21,7 @@ export function ActivitiesScreen({
   onOpenArticle,
   onOpenAlbum,
 }: ActivitiesScreenProps) {
+  const { albums, articles, events } = useApp();
   const [activeTab, setActiveTab] = useState<ActivityTab>('events');
   const [query, setQuery] = useState('');
   const normalizedQuery = query.trim().toLocaleLowerCase('vi');
