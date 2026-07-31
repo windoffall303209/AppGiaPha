@@ -88,6 +88,9 @@ function mapFamily(row: Record<string, any>, role: FamilyRole): Family {
     foundedYear: row.founded_year ?? undefined,
     description: row.description,
     role,
+    dashboardTitle: row.dashboard_title ?? undefined,
+    dashboardMessage: row.dashboard_message ?? undefined,
+    marqueeMessage: row.marquee_message ?? undefined,
   };
 }
 
@@ -439,6 +442,19 @@ export const backendService = {
       target_family_id: familyId,
     });
     throwOnError(error);
+  },
+
+  async updateFamilyDashboard(familyId: string, input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage'>) {
+    const { data, error } = await requireSupabase().rpc('update_owned_family_dashboard', {
+      target_family_id: familyId,
+      new_dashboard_title: input.dashboardTitle ?? '',
+      new_dashboard_message: input.dashboardMessage ?? '',
+      new_marquee_message: input.marqueeMessage ?? '',
+    });
+    throwOnError(error);
+    const updated = Array.isArray(data) ? data[0] : data;
+    if (!updated) throw new Error('FAMILY_DASHBOARD_UPDATE_FAILED');
+    return mapFamily(updated, 'OWNER');
   },
 
   async addMember(familyId: string, member: Member) {

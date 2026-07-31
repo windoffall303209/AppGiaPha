@@ -92,6 +92,7 @@ interface AppContextValue {
   createFamily: (input: Pick<Family, 'name' | 'code' | 'origin'> & Partial<Pick<Family, 'description' | 'foundedYear'>>) => Promise<Family>;
   updateFamily: (family: Family) => Promise<Family>;
   deleteFamily: (familyId: string) => Promise<void>;
+  updateFamilyDashboard: (input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage'>) => Promise<Family>;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -292,6 +293,13 @@ export function AppProvider({ children }: PropsWithChildren) {
     await refreshData();
   };
 
+  const updateFamilyDashboard = async (input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage'>) => {
+    const familyId = requireFamilyId();
+    const updated = await backendService.updateFamilyDashboard(familyId, input);
+    await refreshData();
+    return updated;
+  };
+
   const logout = async () => {
     try {
       await backendService.logout();
@@ -471,6 +479,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       createFamily,
       updateFamily,
       deleteFamily,
+      updateFamilyDashboard,
       logout,
       refreshData,
       markAllNotificationsRead,

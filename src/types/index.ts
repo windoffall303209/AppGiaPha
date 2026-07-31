@@ -30,6 +30,9 @@ export interface Family {
   foundedYear?: number;
   description: string;
   role: FamilyRole;
+  dashboardTitle?: string;
+  dashboardMessage?: string;
+  marqueeMessage?: string;
 }
 
 export interface Member {
