@@ -163,7 +163,7 @@ function QuickAction({ icon, label, onPress }: QuickActionProps) {
       <View style={styles.quickIcon}>
         <Ionicons color={colors.brand} name={icon} size={17.6} />
       </View>
-      <AppText variant="bodyMedium">{label}</AppText>
+      <AppText style={styles.quickLabel} variant="bodyMedium">{label}</AppText>
     </Pressable>
   );
 }
@@ -259,17 +259,21 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     flex: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
     minHeight: 76,
-    padding: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.md,
   },
   quickIcon: {
     alignItems: 'center',
     backgroundColor: colors.goldSoft,
-    borderRadius: radii.md,
-    height: 48,
+    borderRadius: 11.2,
+    height: 38.4,
     justifyContent: 'center',
-    width: 48,
+    width: 38.4,
+  },
+  quickLabel: {
+    flexShrink: 1,
   },
   article: {
     alignItems: 'center',
