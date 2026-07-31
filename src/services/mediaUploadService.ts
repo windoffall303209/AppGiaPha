@@ -10,8 +10,9 @@ export interface UploadMediaOptions {
   bucket: 'avatars' | 'family-media';
   familyId?: string;
   memberId?: string;
-  entityType?: 'profile' | 'member' | 'album' | 'event';
+  entityType?: 'profile' | 'member' | 'album' | 'event' | 'post';
   entityId?: string;
+  caption?: string;
 }
 
 function extensionFor(asset: ImagePickerAsset) {
@@ -89,6 +90,7 @@ export const mediaUploadService = {
         public_url: publicUrl,
         entity_type: options.entityType ?? null,
         entity_id: options.entityId ?? null,
+        caption: options.caption ?? '',
       })
       .select('*')
       .single();
@@ -110,6 +112,7 @@ export const mediaUploadService = {
       sizeBytes: mediaRow.size_bytes ?? undefined,
       publicUrl: mediaRow.public_url,
       createdAt: mediaRow.created_at,
+      caption: mediaRow.caption ?? undefined,
     };
   },
 };

@@ -158,6 +158,8 @@ export interface Article {
   content?: string;
   createdAt?: string;
   updatedAt?: string;
+  coverUrl?: string;
+  contentBlocks?: Array<{ type: 'paragraph' | 'heading' | 'image'; value: string }>;
 }
 
 export interface Album {
@@ -192,4 +194,5 @@ export interface MediaAsset {
   sizeBytes?: number;
   publicUrl: string;
   createdAt: string;
+  caption?: string;
 }

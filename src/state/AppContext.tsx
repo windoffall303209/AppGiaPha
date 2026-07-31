@@ -25,6 +25,7 @@ import {
   Member,
   MemberEditProposal,
   FamilyEvent,
+  MediaAsset,
   UserProfile,
 } from '../types';
 
@@ -115,6 +116,7 @@ interface AppContextValue {
   saveArticle: (article: Partial<Article> & { title: string }) => Promise<Article>;
   saveAlbum: (album: Partial<Album> & { title: string }) => Promise<Album>;
   deleteActivity: (kind: 'event' | 'article' | 'album', id: string) => Promise<void>;
+  deleteMedia: (media: MediaAsset) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -382,6 +384,11 @@ export function AppProvider({ children }: PropsWithChildren) {
     await refreshData();
   };
 
+  const deleteMedia = async (media: MediaAsset) => {
+    await backendService.deleteMedia(media);
+    await refreshData();
+  };
+
   const createMemberEditProposal = async (
     proposal: MemberEditProposal,
   ) => {
@@ -490,6 +497,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       saveArticle,
       saveAlbum,
       deleteActivity,
+      deleteMedia,
     }),
     [
       authenticated,

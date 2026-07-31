@@ -140,6 +140,8 @@ function mapArticle(row: Record<string, any>): Article {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    coverUrl: row.cover_url ?? undefined,
+    contentBlocks: Array.isArray(row.content_blocks) ? row.content_blocks : [],
   };
 }
 
@@ -303,7 +305,7 @@ export const backendService = {
     const memberRows = (membersResult.data ?? []) as Record<string, any>[];
     const mediaByAlbum = new Map<string, MediaAsset[]>();
     (mediaResult.data ?? []).forEach((row: any) => {
-      const item: MediaAsset = { id: row.id, familyId: row.family_id ?? undefined, ownerId: row.owner_id, memberId: row.member_id ?? undefined, bucket: row.storage_bucket, path: row.storage_path, kind: row.kind, mimeType: row.mime_type, sizeBytes: row.size_bytes ?? undefined, publicUrl: row.public_url, createdAt: row.created_at };
+      const item: MediaAsset = { id: row.id, familyId: row.family_id ?? undefined, ownerId: row.owner_id, memberId: row.member_id ?? undefined, bucket: row.storage_bucket, path: row.storage_path, kind: row.kind, mimeType: row.mime_type, sizeBytes: row.size_bytes ?? undefined, publicUrl: row.public_url, createdAt: row.created_at, caption: row.caption ?? undefined };
       if (row.entity_id) mediaByAlbum.set(row.entity_id, [...(mediaByAlbum.get(row.entity_id) ?? []), item]);
     });
     const profile: UserProfile = {
@@ -530,7 +532,7 @@ export const backendService = {
     throwOnError(userError);
     if (!userData.user) throw new Error('AUTH_REQUIRED');
     const status = article.status ?? 'DRAFT';
-    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null };
+    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null, cover_url: article.coverUrl ?? null, content_blocks: article.contentBlocks ?? [] };
     const query = article.id ? client.from('posts').update(payload).eq('id', article.id) : client.from('posts').insert({ ...payload, author_id: userData.user.id });
     const { data, error } = await query.select('*').single();
     throwOnError(error);
@@ -553,6 +555,14 @@ export const backendService = {
     const table = kind === 'event' ? 'family_events' : kind === 'article' ? 'posts' : 'albums';
     const { error } = await requireSupabase().from(table).delete().eq('id', id);
     throwOnError(error);
+  },
+
+  async deleteMedia(media: MediaAsset) {
+    const client = requireSupabase();
+    const { error: storageError } = await client.storage.from(media.bucket).remove([media.path]);
+    throwOnError(storageError);
+    const { error: rowError } = await client.from('media_assets').delete().eq('id', media.id);
+    throwOnError(rowError);
   },
 
   async createMemberEditProposal(
