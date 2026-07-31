@@ -1,116 +1,105 @@
 # Gia Phả Việt
 
-Ứng dụng quản lý gia phả dành cho Android và iOS, được xây dựng bằng React Native,
-Expo SDK 57 và TypeScript.
+Ứng dụng gia phả cho Android và iOS, xây dựng bằng React Native, Expo SDK 57
+và TypeScript. Bản Android dùng chung REST API NestJS và PostgreSQL với website
+`Thanhkon/web-gia-pha` ở nhánh `develop`.
 
-## Chức năng hiện có
+## Chức năng đã kết nối backend web
 
-- Điều hướng gốc bằng React Navigation, hỗ trợ nút Back và animation trên mobile.
-- Đăng ký, đăng nhập, lưu phiên JWT bảo mật, cập nhật hồ sơ và đổi mật khẩu.
-- Nhiều gia phả, nhiều người dùng và phân quyền OWNER/EDITOR/VIEWER.
-- Tìm cây gia phả, gửi và xét duyệt yêu cầu liên kết hồ sơ.
-- Phả đồ tự tính bố cục theo thế hệ, danh sách, tìm kiếm và tra cứu quan hệ.
-- Thêm thành viên với kiểm tra năm sinh, năm mất và quan hệ cha mẹ.
-- Gửi, so sánh, duyệt hoặc từ chối đề xuất chỉnh sửa hồ sơ.
-- Sự kiện, tin tức, album có tìm kiếm và màn hình chi tiết.
-- Chọn và tải ảnh đại diện, ảnh hoặc video album lên Supabase Storage.
-- Trung tâm thông báo và cài đặt từng loại thông báo.
-- Đồng bộ dữ liệu với PostgreSQL qua Supabase và bảo vệ bằng Row Level Security.
+- Đăng ký, đăng nhập bằng email, lưu JWT trong Keychain/Android Keystore và tự
+  làm mới access token.
+- Đọc, tạo, sửa và xóa gia phả, thành viên; dựng phả đồ từ quan hệ cha con và
+  hôn nhân.
+- Quản lý sự kiện, bài viết, album và media qua đúng endpoint của NestJS.
+- Gửi, duyệt hoặc từ chối đề xuất chỉnh sửa thông tin thành viên.
+- Cập nhật tên tài khoản và đổi mật khẩu.
+- Dùng dữ liệu PostgreSQL thật, không có dữ liệu nghiệp vụ giả thay thế khi API
+  mất kết nối.
 
-## Cấu hình backend Supabase
+Các tùy chọn giao diện chỉ có trên Android như âm thanh thông báo, trạng thái đã
+đọc và thông tin hồ sơ mở rộng được lưu cục bộ bằng SecureStore vì backend web
+hiện chưa có bảng hoặc endpoint tương ứng.
 
-Ứng dụng không còn dùng AsyncStorage làm cơ sở dữ liệu nghiệp vụ. Trước khi chạy,
-hãy tạo một dự án Supabase rồi sao chép tệp môi trường:
+## Chuẩn bị PostgreSQL và backend
+
+Schema cùng dữ liệu mẫu chính thức nằm tại
+`database/db_full_current_project_seed.sql`. File này giống nguyên bản trong
+nhánh `develop` của web.
+
+```powershell
+psql -h localhost -p 5432 -U postgres -d gia_pha_db -f database/db_full_current_project_seed.sql
+```
+
+Sao chép các giá trị trong `database/backend.env.example` sang tệp `.env` của
+backend NestJS, sau đó chạy backend web ở cổng `3000`.
+
+> File seed có lệnh xóa các bảng hiện hữu. Chỉ chạy trên database phát triển
+> hoặc sau khi đã sao lưu.
+
+## Cấu hình app
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Điền `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` trong
-`.env`. Không đưa service-role key vào ứng dụng mobile.
+Android Emulator dùng:
 
-Áp dụng lần lượt các migration trong `supabase/migrations` bằng Supabase CLI:
-
-```powershell
-npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
+```dotenv
+EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api
+EXPO_PUBLIC_DEFAULT_FAMILY_ID=1
 ```
 
-Các migration tạo bảng, khóa ngoại, hàm nghiệp vụ, chính sách RLS và hai bucket
-`avatars`, `family-media`. Với màn hình đăng ký chỉ dùng tên đăng nhập hiện tại,
-hãy tắt xác nhận email trong Supabase Auth. Khi bổ sung email thật, nên bật lại
-xác nhận email trước khi phát hành production.
+Thiết bị Android thật phải thay `10.0.2.2` bằng IP LAN của máy chạy backend,
+ví dụ `http://192.168.1.10:3000/api`. Bản production phải dùng API HTTPS công
+khai và cấu hình `EXPO_PUBLIC_API_URL` trong EAS Environment Variables.
 
-Sau khi đổi cấu hình plugin native như quyền truy cập thư viện ảnh, chạy lại
-prebuild hoặc tạo EAS build mới.
+Tài khoản có sẵn trong dữ liệu seed:
 
-## Chạy trên Android Studio
+- `admin@test.com` / `123456`
+- `member@test.com` / `123456`
+- `cuong@test.com` / `123456`
+- `other@test.com` / `123456`
 
-Yêu cầu: Node.js, Android Studio và một máy ảo Android đã được tạo trong Device
-Manager.
+## Chạy và kiểm tra Android
+
+Yêu cầu Node.js từ `22.13`, Android Studio và một máy ảo Android đang chạy.
 
 ```powershell
 npm install
+$env:NODE_ENV = "development"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npm run run:android
 ```
 
-Lệnh trên tự sinh dự án Android gốc, biên dịch bằng Gradle, cài ứng dụng lên máy
-ảo đang chạy và khởi động Metro. Thư mục `android` được sinh tự động từ
-`app.json`, nên không được lưu vào Git.
-
-Nếu muốn mở mã Android gốc trực tiếp trong Android Studio:
-
-```powershell
-npm run prebuild:android
-```
-
-Sau đó chọn **Open** trong Android Studio và mở thư mục `android`.
-
-Nếu muốn lưu cấu hình Android SDK cho những lần mở PowerShell sau:
-
-```powershell
-[Environment]::SetEnvironmentVariable(
-  "ANDROID_HOME",
-  "$env:LOCALAPPDATA\Android\Sdk",
-  "User"
-)
-```
-
-## Chạy trên iOS
-
-Trên máy macOS có Xcode:
-
-```bash
-npm install
-npm run ios
-```
-
-Trên Windows, tạo bản build iOS qua EAS:
-
-```powershell
-npm run build:ios
-```
-
-Apple yêu cầu tài khoản Apple Developer để ký và cài bản iOS lên thiết bị thật.
-
-## Kiểm tra và tạo bản cài
+Kiểm tra trước khi tạo bản cài:
 
 ```powershell
 npm run typecheck
 npm run doctor
-npm run build:android
+npm run build:android:debug
 ```
 
-Hồ sơ `development` và `preview` trong `eas.json` tạo APK Android để cài thử.
-Hồ sơ `production` tạo Android App Bundle và bản iOS dùng để phát hành.
+APK debug được tạo tại `android/app/build/outputs/apk/debug/app-debug.apk`.
+Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
 
-## Phân quyền
+Lệnh `build:android:debug` tự tìm Android SDK tại `ANDROID_HOME`,
+`ANDROID_SDK_ROOT` hoặc thư mục mặc định của Android Studio trên Windows. Vì
+vậy lỗi `SDK location not found` sau khi prebuild sẽ không còn xảy ra.
 
-- `OWNER`: quản trị gia phả, duyệt/từ chối yêu cầu và thêm thành viên.
-- `EDITOR`: thêm và chỉnh sửa thành viên nhưng không được duyệt yêu cầu quản trị.
-- `VIEWER`: chỉ xem dữ liệu.
+## EAS Build
 
-UI chỉ hiển thị thao tác hợp lệ, đồng thời RLS và các hàm PostgreSQL tiếp tục kiểm
-tra quyền ở máy chủ. Không được xem việc ẩn nút trên UI là lớp bảo mật duy nhất.
+```powershell
+npm run build:android
+npm run build:ios
+```
+
+Các profile trong `eas.json` đã khai báo `NODE_ENV`. Trước khi build trên EAS,
+cần tạo biến `EXPO_PUBLIC_API_URL` cho đúng môi trường.
+
+## Ghi chú tương thích với web
+
+Backend web hiện chưa có API danh sách toàn bộ gia phả, thành viên gắn với tài
+khoản, yêu cầu liên kết tài khoản, notification và cấu hình banner mở rộng. App
+không tạo thêm bảng riêng để tránh làm lệch database chính thức. Gia phả mặc
+định lấy từ `EXPO_PUBLIC_DEFAULT_FAMILY_ID`; các gia phả được tạo hoặc đã mở
+được ghi nhớ trên thiết bị.
