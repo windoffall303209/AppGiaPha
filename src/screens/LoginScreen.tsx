@@ -23,7 +23,7 @@ interface LoginScreenProps {
 
 export function LoginScreen({ onRegister }: LoginScreenProps) {
   const { login } = useApp();
-  const [username, setUsername] = useState('namvu');
+  const [username, setUsername] = useState('admin@test.com');
   const [password, setPassword] = useState('123456');
   const [secureEntry, setSecureEntry] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -35,7 +35,7 @@ export function LoginScreen({ onRegister }: LoginScreenProps) {
     if (!success) {
       Alert.alert(
         'Không thể đăng nhập',
-        'Tên đăng nhập hoặc mật khẩu không chính xác.',
+        'Email hoặc mật khẩu không chính xác.',
       );
     }
   };
@@ -76,14 +76,15 @@ export function LoginScreen({ onRegister }: LoginScreenProps) {
 
             <View style={styles.form}>
               <View style={styles.fieldGroup}>
-                <AppText variant="label">Tên đăng nhập</AppText>
+                <AppText variant="label">Email</AppText>
                 <View style={styles.inputShell}>
                   <Ionicons color={colors.textSecondary} name="person-outline" size={19} />
                   <TextInput
                     autoCapitalize="none"
-                    autoComplete="username"
+                    autoComplete="email"
+                    keyboardType="email-address"
                     onChangeText={setUsername}
-                    placeholder="Nhập tên đăng nhập"
+                    placeholder="Nhập email"
                     placeholderTextColor={colors.textSecondary}
                     returnKeyType="next"
                     style={styles.input}

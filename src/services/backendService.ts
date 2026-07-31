@@ -1,18 +1,29 @@
+import * as SecureStore from 'expo-secure-store';
+
 import {
-  AppNotification,
   Album,
+  AppNotification,
   Article,
   Family,
+  FamilyEvent,
   FamilyLinkRequest,
   FamilyRole,
+  MediaAsset,
   Member,
   MemberEditProposal,
-  FamilyEvent,
-  MediaAsset,
   UserProfile,
 } from '../types';
 import type { NotificationPreferences } from '../state/AppContext';
-import { requireSupabase } from './supabaseClient';
+import {
+  ApiError,
+  ApiSession,
+  ApiUser,
+  apiRequest,
+  clearApiSession,
+  getApiSession,
+  resolveApiAssetUrl,
+  saveApiSession,
+} from './apiClient';
 
 export interface WorkspaceData {
   userId: string;
@@ -31,6 +42,21 @@ export interface WorkspaceData {
   notificationPreferences: NotificationPreferences;
 }
 
+interface FamilyWorkspaceResponse {
+  family: Record<string, any>;
+  members: Record<string, any>[];
+  parentChildRelations: Record<string, any>[];
+  marriages: Record<string, any>[];
+}
+
+const DEFAULT_FAMILY_ID =
+  process.env.EXPO_PUBLIC_DEFAULT_FAMILY_ID?.trim() || '1';
+const ACTIVE_FAMILY_KEY = 'gia-pha-viet-active-family';
+const KNOWN_FAMILIES_KEY = 'gia-pha-viet-known-families';
+const PROFILE_KEY = 'gia-pha-viet-local-profile';
+const NOTIFICATIONS_KEY = 'gia-pha-viet-local-notifications';
+const PREFERENCES_KEY = 'gia-pha-viet-notification-preferences';
+
 const defaultPreferences: NotificationPreferences = {
   events: true,
   articles: true,
@@ -38,717 +64,919 @@ const defaultPreferences: NotificationPreferences = {
   sound: true,
 };
 
-function toAuthEmail(usernameOrEmail: string) {
-  const normalized = usernameOrEmail.trim().toLowerCase();
-  return normalized.includes('@')
-    ? normalized
-    : `${normalized}@app.giaphaviet.vn`;
+function userStorageKey(prefix: string, userId: number | string) {
+  return `${prefix}:${userId}`;
 }
 
-function throwOnError(error: { message: string } | null) {
-  if (error) throw new Error(error.message);
+async function readJson<T>(key: string, fallback: T): Promise<T> {
+  const value = await SecureStore.getItemAsync(key);
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
 }
 
-function mapMember(row: Record<string, any>, rows: Record<string, any>[]): Member {
-  return {
-    id: row.id,
-    familyId: row.family_id,
-    fullName: row.full_name,
-    initials: row.initials,
-    gender: row.gender,
-    birthYear: row.birth_year,
-    deathYear: row.death_year ?? undefined,
-    generation: row.generation,
-    branch: row.branch,
-    relation: row.relation_label ?? undefined,
-    status: row.status,
-    hometown: row.hometown,
-    address: row.address,
-    occupation: row.occupation,
-    biography: row.biography,
-    fatherId: row.father_id ?? undefined,
-    motherId: row.mother_id ?? undefined,
-    spouseId: row.spouse_id ?? undefined,
-    avatarUrl: row.avatar_url ?? undefined,
-    childIds: rows
-      .filter(
-        (candidate) =>
-          candidate.father_id === row.id || candidate.mother_id === row.id,
-      )
-      .map((candidate) => candidate.id),
-  };
+async function writeJson(key: string, value: unknown) {
+  await SecureStore.setItemAsync(key, JSON.stringify(value));
+}
+
+async function requireSession() {
+  const session = await getApiSession();
+  if (!session) throw new Error('AUTH_REQUIRED');
+  return session;
+}
+
+function roleForUser(user: ApiUser): FamilyRole {
+  const identity = `${user.email} ${user.name ?? ''}`.toLowerCase();
+  return identity.includes('admin') ? 'OWNER' : 'VIEWER';
+}
+
+function initials(fullName: string) {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function yearOf(value?: string | null) {
+  if (!value) return undefined;
+  const year = new Date(value).getFullYear();
+  return Number.isFinite(year) ? year : undefined;
+}
+
+function dateFromYear(value?: number) {
+  return value ? `${value}-01-01` : null;
 }
 
 function mapFamily(row: Record<string, any>, role: FamilyRole): Family {
   return {
-    id: row.id,
-    code: row.code,
+    id: String(row.id),
+    code: String(row.id),
     name: row.name,
-    origin: row.origin,
-    foundedYear: row.founded_year ?? undefined,
-    description: row.description,
+    origin: row.originPlace ?? '',
+    description: row.description ?? '',
     role,
-    dashboardTitle: row.dashboard_title ?? undefined,
-    dashboardMessage: row.dashboard_message ?? undefined,
-    marqueeMessage: row.marquee_message ?? undefined,
-    dashboardImageUrl: row.dashboard_image_url ?? undefined,
+    dashboardTitle: row.name,
+    dashboardMessage: row.description ?? '',
+    dashboardImageUrl: resolveApiAssetUrl(row.coverImageUrl),
   };
 }
 
-function formatNotificationTime(createdAt: string) {
-  const elapsedMinutes = Math.floor(
-    (Date.now() - new Date(createdAt).getTime()) / 60_000,
-  );
-  if (elapsedMinutes < 1) return 'Vừa xong';
-  if (elapsedMinutes < 60) return `${elapsedMinutes} phút trước`;
-  if (elapsedMinutes < 1_440) {
-    return `${Math.floor(elapsedMinutes / 60)} giờ trước`;
+function mapMembers(workspace: FamilyWorkspaceResponse): Member[] {
+  const rows = workspace.members ?? [];
+  const relations = workspace.parentChildRelations ?? [];
+  const marriages = workspace.marriages ?? [];
+
+  return rows.map((row) => {
+    const rowId = String(row.id);
+    const parents = relations
+      .filter((relation) => String(relation.childId) === rowId)
+      .map((relation) =>
+        rows.find((candidate) => candidate.id === relation.parentId),
+      )
+      .filter(Boolean) as Record<string, any>[];
+    const spouseRelation = marriages.find(
+      (marriage) =>
+        String(marriage.memberAId) === rowId ||
+        String(marriage.memberBId) === rowId,
+    );
+    const spouseId = spouseRelation
+      ? String(
+          String(spouseRelation.memberAId) === rowId
+            ? spouseRelation.memberBId
+            : spouseRelation.memberAId,
+        )
+      : undefined;
+
+    return {
+      id: rowId,
+      familyId: String(row.familyId),
+      fullName: row.fullName,
+      initials: initials(row.fullName),
+      gender: row.gender === 'female' ? 'female' : 'male',
+      birthYear: yearOf(row.dateOfBirth) ?? new Date().getFullYear(),
+      deathYear: yearOf(row.dateOfDeath),
+      generation: row.generation ?? 1,
+      branch: row.isInLaw ? 'Dâu/rể' : row.role ?? '',
+      relation: row.otherName ?? row.role ?? undefined,
+      status: row.isDeceased ? 'deceased' : 'living',
+      hometown: row.placeOfBirth ?? '',
+      address: row.currentAddress ?? '',
+      occupation: row.occupation ?? '',
+      biography: row.biography ?? row.note ?? '',
+      fatherId: parents.find((parent) => parent.gender === 'male')
+        ? String(parents.find((parent) => parent.gender === 'male')!.id)
+        : undefined,
+      motherId: parents.find((parent) => parent.gender === 'female')
+        ? String(parents.find((parent) => parent.gender === 'female')!.id)
+        : undefined,
+      spouseId,
+      avatarUrl: resolveApiAssetUrl(row.avatarUrl),
+      childIds: relations
+        .filter((relation) => String(relation.parentId) === rowId)
+        .map((relation) => String(relation.childId)),
+    };
+  });
+}
+
+function recurrenceMetadata(row: Record<string, any>) {
+  if (!row.recurrenceRule) return {};
+  try {
+    const value = JSON.parse(row.recurrenceRule);
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
   }
-  return new Date(createdAt).toLocaleDateString('vi-VN');
 }
 
 function mapEvent(row: Record<string, any>): FamilyEvent {
-  const startsAt = new Date(row.starts_at);
+  const startsAt = new Date(row.startAt);
+  const metadata = recurrenceMetadata(row) as Record<string, any>;
   return {
-    id: row.id,
+    id: String(row.id),
     title: row.title,
     day: String(startsAt.getDate()).padStart(2, '0'),
     month: `THÁNG ${startsAt.getMonth() + 1}`,
-    dateLabel: startsAt.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }),
-    time: startsAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-    location: row.location,
-    description: row.description,
-    visibility: row.visibility,
+    dateLabel: startsAt.toLocaleDateString('vi-VN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }),
+    time: startsAt.toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+    location: row.location ?? '',
+    description: row.description ?? '',
+    visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
     cancelled: row.status === 'CANCELLED',
+    startsAt: row.startAt,
+    endsAt: row.endAt ?? undefined,
     status: row.status,
-    startsAt: row.starts_at,
-    endsAt: row.ends_at ?? undefined,
-    eventType: row.event_type ?? 'OTHER',
-    inputCalendar: row.input_calendar ?? 'SOLAR',
-    recurrence: row.recurrence ?? { frequency: 'NONE', interval: 1 },
-    reminders: Array.isArray(row.reminders) ? row.reminders : [],
-    sendNotification: Boolean(row.send_notification),
-    cancelReason: row.cancel_reason ?? undefined,
+    eventType: row.eventType ?? 'OTHER',
+    inputCalendar: metadata.inputCalendar ?? 'SOLAR',
+    recurrence: metadata.recurrence ?? {
+      frequency: row.isRecurring ? 'YEARLY' : 'NONE',
+      interval: 1,
+    },
+    reminders: Array.isArray(metadata.reminders) ? metadata.reminders : [],
+    sendNotification: Boolean(metadata.sendNotification),
+    cancelReason: metadata.cancelReason,
   };
 }
 
 function mapArticle(row: Record<string, any>): Article {
+  const blocks = Array.isArray(row.content) ? row.content : [];
+  const plainContent =
+    typeof row.content === 'string'
+      ? row.content
+      : blocks
+          .filter((block: any) => block.type !== 'IMAGE')
+          .map((block: any) => block.text ?? '')
+          .join('\n\n');
+
   return {
-    id: row.id,
+    id: String(row.id),
     title: row.title,
-    summary: row.summary,
-    content: row.content,
-    category: row.category,
-    publishedAt: row.published_at ? new Date(row.published_at).toLocaleDateString('vi-VN') : 'Bản nháp',
-    visibility: row.visibility,
-    status: row.status,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    coverUrl: row.cover_url ?? undefined,
-    contentBlocks: Array.isArray(row.content_blocks) ? row.content_blocks : [],
+    summary: row.summary ?? '',
+    category: row.category ?? '',
+    publishedAt: row.publishedAt
+      ? new Date(row.publishedAt).toLocaleDateString('vi-VN')
+      : 'Bản nháp',
+    visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
+    status:
+      row.status === 'PUBLISHED'
+        ? 'PUBLISHED'
+        : row.status === 'DRAFT'
+          ? 'DRAFT'
+          : 'HIDDEN',
+    content: plainContent,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    coverUrl: resolveApiAssetUrl(row.thumbnailUrl),
+    contentBlocks: blocks.map((block: any) => ({
+      type:
+        block.type === 'HEADING'
+          ? ('heading' as const)
+          : block.type === 'IMAGE'
+            ? ('image' as const)
+            : ('paragraph' as const),
+      value: resolveApiAssetUrl(block.imageUrl) ?? block.text ?? '',
+    })),
   };
 }
 
-function mapAlbum(row: Record<string, any>, media: MediaAsset[] = []): Album {
-  return { id: row.id, title: row.title, description: row.description, visibility: row.visibility, accent: row.accent, itemCount: media.length, createdAt: row.created_at, media };
+function mapMedia(
+  row: Record<string, any>,
+  familyId: string,
+  albumId: string,
+): MediaAsset {
+  const publicUrl = resolveApiAssetUrl(row.url) ?? row.url;
+  return {
+    id: String(row.id),
+    familyId,
+    albumId,
+    ownerId: String(row.uploadedById ?? ''),
+    bucket: 'family-media',
+    path: publicUrl,
+    kind: row.type === 'VIDEO' ? 'video' : 'image',
+    mimeType: row.type === 'VIDEO' ? 'video/mp4' : 'image/jpeg',
+    publicUrl,
+    createdAt: row.uploadedAt ?? new Date().toISOString(),
+    caption: row.description ?? undefined,
+  };
+}
+
+function mapAlbum(row: Record<string, any>, mediaRows: Record<string, any>[]): Album {
+  const familyId = String(row.familyId);
+  const albumId = String(row.id);
+  const media = mediaRows.map((item) => mapMedia(item, familyId, albumId));
+  return {
+    id: albumId,
+    title: row.title,
+    description: row.description ?? '',
+    itemCount: media.length,
+    visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
+    accent: resolveApiAssetUrl(row.coverImage) ?? '#7C3AED',
+    createdAt: row.createdAt,
+    media,
+  };
+}
+
+function memberPayload(member: Member) {
+  return {
+    fullName: member.fullName,
+    otherName: member.relation ?? null,
+    gender: member.gender,
+    generation: member.generation,
+    role: member.branch || null,
+    dateOfBirth: dateFromYear(member.birthYear),
+    isDeceased: member.status === 'deceased',
+    isInLaw: member.branch === 'Dâu/rể',
+    dateOfDeath: dateFromYear(member.deathYear),
+    placeOfBirth: member.hometown || null,
+    currentAddress: member.address || null,
+    avatarUrl: member.avatarUrl || null,
+    occupation: member.occupation || null,
+    biography: member.biography || null,
+  };
+}
+
+function eventPayload(event: Partial<FamilyEvent> & { title: string; startsAt: string }) {
+  return {
+    title: event.title,
+    description: event.description ?? null,
+    eventType: event.eventType ?? 'OTHER',
+    status: event.cancelled ? 'CANCELLED' : event.status ?? 'UPCOMING',
+    visibility: event.visibility === 'PUBLIC' ? 'PUBLIC' : 'FAMILY',
+    startAt: event.startsAt,
+    endAt: event.endsAt ?? null,
+    location: event.location ?? null,
+    isRecurring: event.recurrence?.frequency !== 'NONE',
+    recurrenceRule: JSON.stringify({
+      inputCalendar: event.inputCalendar ?? 'SOLAR',
+      recurrence: event.recurrence ?? { frequency: 'NONE', interval: 1 },
+      reminders: event.reminders ?? [],
+      sendNotification: Boolean(event.sendNotification),
+      ...(event.cancelReason ? { cancelReason: event.cancelReason } : {}),
+    }),
+  };
+}
+
+function articlePayload(article: Partial<Article> & { title: string }) {
+  const content =
+    article.contentBlocks?.map((block, index) => ({
+      id: `${Date.now()}-${index}`,
+      type:
+        block.type === 'heading'
+          ? 'HEADING'
+          : block.type === 'image'
+            ? 'IMAGE'
+            : 'PARAGRAPH',
+      ...(block.type === 'image'
+        ? { imageUrl: block.value }
+        : { text: block.value }),
+    })) ??
+    [
+      {
+        id: `${Date.now()}-content`,
+        type: 'PARAGRAPH',
+        text: article.content ?? article.summary ?? '',
+      },
+    ];
+  return {
+    title: article.title,
+    summary: article.summary ?? null,
+    content,
+    category: article.category ?? null,
+    status:
+      article.status === 'HIDDEN' ? 'ARCHIVED' : article.status ?? 'DRAFT',
+    visibility: article.visibility === 'PUBLIC' ? 'PUBLIC' : 'FAMILY',
+    thumbnailUrl: article.coverUrl ?? null,
+    publishedAt:
+      article.status === 'PUBLISHED'
+        ? article.publishedAt && !article.publishedAt.includes('/')
+          ? article.publishedAt
+          : new Date().toISOString()
+        : null,
+  };
+}
+
+async function knownFamilyIds(userId: number) {
+  const stored = await readJson<string[]>(
+    userStorageKey(KNOWN_FAMILIES_KEY, userId),
+    [],
+  );
+  return Array.from(new Set([DEFAULT_FAMILY_ID, ...stored]));
+}
+
+async function rememberFamily(userId: number, familyId: string) {
+  const ids = await knownFamilyIds(userId);
+  if (!ids.includes(familyId)) ids.push(familyId);
+  await writeJson(userStorageKey(KNOWN_FAMILIES_KEY, userId), ids);
+}
+
+async function getFamilies(user: ApiUser, activeFamilyId: string) {
+  const ids = Array.from(
+    new Set([activeFamilyId, ...(await knownFamilyIds(user.id))]),
+  );
+  const results = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        return await apiRequest<Record<string, any>>(`/families/${id}`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    }),
+  );
+  const role = roleForUser(user);
+  return results.filter(Boolean).map((row) => mapFamily(row!, role));
+}
+
+async function localProfile(user: ApiUser, familyId: string) {
+  const saved = await readJson<Partial<UserProfile>>(
+    userStorageKey(PROFILE_KEY, user.id),
+    {},
+  );
+  return {
+    id: String(user.id),
+    username: user.email,
+    fullName: user.name || user.email.split('@')[0],
+    nickname: saved.nickname ?? '',
+    gender: saved.gender,
+    birthYear: saved.birthYear,
+    hometown: saved.hometown ?? '',
+    avatarUrl: saved.avatarUrl,
+    activeFamilyId: familyId,
+    linkedMemberId: saved.linkedMemberId,
+    role: roleForUser(user),
+  } satisfies UserProfile;
+}
+
+function proposalChanges(row: Record<string, any>) {
+  const changes = row.changes ?? {};
+  const result: MemberEditProposal['changes'] = {};
+  const next = (key: string) => changes[key]?.new;
+  if (next('fullName') !== undefined) result.fullName = next('fullName');
+  if (next('dateOfBirth')) result.birthYear = yearOf(next('dateOfBirth'));
+  if (next('dateOfDeath')) result.deathYear = yearOf(next('dateOfDeath'));
+  if (next('placeOfBirth') !== undefined) result.hometown = next('placeOfBirth');
+  if (next('currentAddress') !== undefined) result.address = next('currentAddress');
+  if (next('occupation') !== undefined) result.occupation = next('occupation');
+  if (next('biography') !== undefined) result.biography = next('biography');
+  if (next('isDeceased') !== undefined) {
+    result.status = next('isDeceased') ? 'deceased' : 'living';
+  }
+  return result;
 }
 
 export const backendService = {
   async getAccessToken() {
-    const { data, error } = await requireSupabase().auth.getSession();
-    throwOnError(error);
-    return data.session?.access_token;
+    return (await getApiSession())?.accessToken;
   },
 
-  async login(username: string, password: string) {
-    const { error } = await requireSupabase().auth.signInWithPassword({
-      email: toAuthEmail(username),
-      password,
-    });
-    return !error;
-  },
-
-  async register(username: string, password: string) {
-    const normalizedUsername = username.trim().toLowerCase();
-    const { data, error } = await requireSupabase().auth.signUp({
-      email: toAuthEmail(normalizedUsername),
-      password,
-      options: { data: { username: normalizedUsername } },
-    });
-    if (error) {
-      return error.message.toLowerCase().includes('already')
-        ? ('duplicate' as const)
-        : ('invalid' as const);
+  async login(email: string, password: string) {
+    try {
+      const session = await apiRequest<ApiSession>('/auth/login', {
+        method: 'POST',
+        auth: false,
+        body: { email: email.trim().toLowerCase(), password },
+      });
+      await saveApiSession(session);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return false;
+      throw error;
     }
-    return data.user ? ('success' as const) : ('invalid' as const);
+  },
+
+  async register(email: string, password: string) {
+    try {
+      const normalized = email.trim().toLowerCase();
+      const session = await apiRequest<ApiSession>('/auth/register', {
+        method: 'POST',
+        auth: false,
+        body: {
+          email: normalized,
+          password,
+          name: normalized.split('@')[0],
+        },
+      });
+      await saveApiSession(session);
+      return 'success' as const;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        return 'duplicate' as const;
+      }
+      if (error instanceof ApiError && error.status === 400) {
+        return 'invalid' as const;
+      }
+      throw error;
+    }
   },
 
   async logout() {
-    const { error } = await requireSupabase().auth.signOut();
-    throwOnError(error);
+    const session = await getApiSession();
+    try {
+      if (session?.refreshToken) {
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          body: { refreshToken: session.refreshToken },
+        });
+      }
+    } finally {
+      await clearApiSession();
+    }
   },
 
   async changePassword(currentPassword: string, newPassword: string) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    const email = userData.user?.email;
-    if (!email) return 'wrong-password' as const;
-
-    const { error: verifyError } = await client.auth.signInWithPassword({
-      email,
-      password: currentPassword,
-    });
-    if (verifyError) return 'wrong-password' as const;
-
-    const { error } = await client.auth.updateUser({ password: newPassword });
-    throwOnError(error);
-    return 'success' as const;
+    const session = await requireSession();
+    try {
+      await apiRequest('/auth/change-password', {
+        method: 'POST',
+        body: {
+          email: session.user.email,
+          currentPassword,
+          newPassword,
+        },
+      });
+      await clearApiSession();
+      return 'success' as const;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return 'wrong-password' as const;
+      }
+      throw error;
+    }
   },
 
   async getWorkspace(): Promise<WorkspaceData | null> {
-    const client = requireSupabase();
-    const { data: authData, error: authError } = await client.auth.getUser();
-    throwOnError(authError);
-    const user = authData.user;
-    if (!user) return null;
+    const session = await getApiSession();
+    if (!session) return null;
+    const user = await apiRequest<ApiUser>('/auth/me');
+    await saveApiSession({ ...session, user });
 
-    const { data: profileRow, error: profileError } = await client
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-    throwOnError(profileError);
+    const activeKey = userStorageKey(ACTIVE_FAMILY_KEY, user.id);
+    const activeFamilyId =
+      (await SecureStore.getItemAsync(activeKey)) || DEFAULT_FAMILY_ID;
+    const families = await getFamilies(user, activeFamilyId);
+    const activeFamily =
+      families.find((family) => family.id === activeFamilyId) ?? families[0];
+    if (!activeFamily) {
+      throw new Error(
+        `Không tìm thấy gia phả mặc định có mã ${DEFAULT_FAMILY_ID}.`,
+      );
+    }
+    await SecureStore.setItemAsync(activeKey, activeFamily.id);
+    await rememberFamily(user.id, activeFamily.id);
 
-    const { data: membershipRows, error: membershipError } = await client
-      .from('family_memberships')
-      .select('family_id, role, linked_member_id, families(*)')
-      .eq('user_id', user.id)
-      .order('joined_at', { ascending: true });
-    throwOnError(membershipError);
-
-    const memberships = membershipRows ?? [];
-    const activeMembership =
-      memberships.find((membership: any) => membership.family_id === profileRow.active_family_id) ??
-      memberships[0];
-    const families = memberships
-      .map((membership: any) => {
-        const familyRow = Array.isArray(membership.families)
-          ? membership.families[0]
-          : membership.families;
-        return familyRow
-          ? mapFamily(familyRow, membership.role as FamilyRole)
-          : undefined;
-      })
-      .filter(Boolean) as Family[];
-    const role = (activeMembership?.role ?? 'VIEWER') as FamilyRole;
-    const activeFamily = families.find(
-      (family) => family.id === activeMembership?.family_id,
-    );
-    const familyId = activeFamily?.id;
-
+    const familyId = activeFamily.id;
     const [
-      membersResult,
-      notificationsResult,
-      proposalsResult,
-      linkRequestsResult,
-      preferencesResult,
-      eventsResult,
-      postsResult,
-      albumsResult,
-      mediaResult,
+      familyWorkspace,
+      events,
+      posts,
+      albumRows,
+      requests,
+      notifications,
+      preferences,
     ] = await Promise.all([
-      familyId
-        ? client.from('members').select('*').eq('family_id', familyId)
-        : Promise.resolve({ data: [], error: null }),
-      client
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false }),
-      familyId
-        ? client
-            .from('member_edit_requests')
-            .select('*, members(full_name), profiles!member_edit_requests_requested_by_fkey(username)')
-            .eq('family_id', familyId)
-            .order('created_at', { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
-      familyId
-        ? client
-            .from('family_link_requests')
-            .select('*, members(full_name), families(name), profiles!family_link_requests_user_id_fkey(username)')
-            .eq('family_id', familyId)
-            .order('created_at', { ascending: false })
-        : client
-            .from('family_link_requests')
-            .select('*, members(full_name), families(name), profiles!family_link_requests_user_id_fkey(username)')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false }),
-      client
-        .from('notification_preferences')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle(),
-      familyId ? client.from('family_events').select('*').eq('family_id', familyId).order('starts_at') : Promise.resolve({ data: [], error: null }),
-      familyId ? client.from('posts').select('*').eq('family_id', familyId).order('published_at', { ascending: false, nullsFirst: false }) : Promise.resolve({ data: [], error: null }),
-      familyId ? client.from('albums').select('*').eq('family_id', familyId).order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
-      familyId ? client.from('media_assets').select('*').eq('family_id', familyId).eq('entity_type', 'album').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      apiRequest<FamilyWorkspaceResponse>(`/families/${familyId}/members`),
+      apiRequest<Record<string, any>[]>(`/families/${familyId}/events`),
+      apiRequest<Record<string, any>[]>(`/families/${familyId}/posts`),
+      apiRequest<Record<string, any>[]>(`/families/${familyId}/albums`),
+      apiRequest<Record<string, any>[]>(
+        `/families/${familyId}/edit-requests`,
+      ),
+      readJson<AppNotification[]>(
+        userStorageKey(NOTIFICATIONS_KEY, user.id),
+        [],
+      ),
+      readJson<NotificationPreferences>(
+        userStorageKey(PREFERENCES_KEY, user.id),
+        defaultPreferences,
+      ),
     ]);
-    [
-      membersResult,
-      notificationsResult,
-      proposalsResult,
-      linkRequestsResult,
-      preferencesResult,
-      eventsResult,
-      postsResult,
-      albumsResult,
-      mediaResult,
-    ].forEach((result) => throwOnError(result.error));
-
-    const memberRows = (membersResult.data ?? []) as Record<string, any>[];
-    const mediaByAlbum = new Map<string, MediaAsset[]>();
-    (mediaResult.data ?? []).forEach((row: any) => {
-      const item: MediaAsset = { id: row.id, familyId: row.family_id ?? undefined, ownerId: row.owner_id, memberId: row.member_id ?? undefined, bucket: row.storage_bucket, path: row.storage_path, kind: row.kind, mimeType: row.mime_type, sizeBytes: row.size_bytes ?? undefined, publicUrl: row.public_url, createdAt: row.created_at, caption: row.caption ?? undefined };
-      if (row.entity_id) mediaByAlbum.set(row.entity_id, [...(mediaByAlbum.get(row.entity_id) ?? []), item]);
-    });
-    const profile: UserProfile = {
-      id: user.id,
-      username: profileRow.username,
-      fullName: profileRow.full_name,
-      nickname: profileRow.nickname,
-      gender: profileRow.gender ?? undefined,
-      birthYear: profileRow.birth_year ?? undefined,
-      hometown: profileRow.hometown,
-      avatarUrl: profileRow.avatar_url ?? undefined,
-      activeFamilyId: familyId,
-      linkedMemberId: activeMembership?.linked_member_id ?? undefined,
-      role,
-    };
+    const albumDetails = await Promise.all(
+      albumRows.map((album) =>
+        apiRequest<Record<string, any>>(`/albums/${album.id}`),
+      ),
+    );
+    const members = mapMembers(familyWorkspace);
+    const profile = await localProfile(user, familyId);
 
     return {
-      userId: user.id,
-      username: profileRow.username,
+      userId: String(user.id),
+      username: user.email,
       profile,
       families,
       activeFamily,
-      linkedMemberId: activeMembership?.linked_member_id ?? undefined,
-      members: memberRows.map((row) => mapMember(row, memberRows)),
-      notifications: (notificationsResult.data ?? []).map((row: any) => ({
-        id: row.id,
-        type: row.type,
-        title: row.title,
-        message: row.message,
-        time: formatNotificationTime(row.created_at),
-        unread: !row.read_at,
+      linkedMemberId: profile.linkedMemberId,
+      members,
+      notifications,
+      proposals: requests.map((request) => ({
+        id: String(request.id),
+        familyId: String(request.familyId),
+        memberId: String(request.targetMemberId),
+        memberName:
+          members.find(
+            (member) => member.id === String(request.targetMemberId),
+          )?.fullName ?? 'Thành viên',
+        requestedBy: request.submittedByName,
+        createdAt: new Date(request.createdAt).toLocaleString('vi-VN'),
+        status: String(request.status).toLowerCase() as
+          | 'pending'
+          | 'approved'
+          | 'rejected',
+        changes: proposalChanges(request),
       })),
-      proposals: (proposalsResult.data ?? []).map((row: any) => ({
-        id: row.id,
-        familyId: row.family_id,
-        memberId: row.member_id,
-        memberName: row.members?.full_name ?? 'Thành viên',
-        requestedBy: row.profiles?.username ?? profileRow.username,
-        createdAt: new Date(row.created_at).toLocaleString('vi-VN'),
-        status: row.status,
-        changes: row.changes,
-      })),
-      linkRequests: (linkRequestsResult.data ?? []).map((row: any) => ({
-        id: row.id,
-        familyId: row.family_id,
-        userId: row.user_id,
-        username: row.username || row.profiles?.username || profileRow.username,
-        memberId: row.member_id,
-        memberName: row.members?.full_name ?? 'Thành viên',
-        familyName: row.families?.name ?? activeFamily?.name ?? 'Gia phả',
-        createdAt: new Date(row.created_at).toLocaleString('vi-VN'),
-        status: row.status,
-      })),
-      events: (eventsResult.data ?? []).map(mapEvent),
-      articles: (postsResult.data ?? []).map(mapArticle),
-      albums: (albumsResult.data ?? []).map((row: any) => mapAlbum(row, mediaByAlbum.get(row.id) ?? [])),
-      notificationPreferences: preferencesResult.data
-        ? {
-            events: preferencesResult.data.events,
-            articles: preferencesResult.data.articles,
-            memberChanges: preferencesResult.data.member_changes,
-            sound: preferencesResult.data.sound,
-          }
-        : defaultPreferences,
+      linkRequests: [],
+      events: events.map(mapEvent),
+      articles: posts.map(mapArticle),
+      albums: albumDetails.map((album) =>
+        mapAlbum(album, album.media ?? []),
+      ),
+      notificationPreferences: preferences,
     };
   },
 
   async updateProfile(profile: UserProfile) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { error } = await client
-      .from('profiles')
-      .update({
-        full_name: profile.fullName,
-        nickname: profile.nickname,
-        gender: profile.gender ?? null,
-        birth_year: profile.birthYear ?? null,
-        hometown: profile.hometown,
-        avatar_url: profile.avatarUrl ?? null,
-      })
-      .eq('id', userData.user.id);
-    throwOnError(error);
+    const session = await requireSession();
+    const user = await apiRequest<ApiUser>(`/users/${session.user.id}`, {
+      method: 'PATCH',
+      body: { name: profile.fullName },
+    });
+    await saveApiSession({ ...session, user });
+    await writeJson(userStorageKey(PROFILE_KEY, user.id), {
+      nickname: profile.nickname,
+      gender: profile.gender,
+      birthYear: profile.birthYear,
+      hometown: profile.hometown,
+      avatarUrl: profile.avatarUrl,
+      linkedMemberId: profile.linkedMemberId,
+    });
   },
 
   async switchActiveFamily(familyId: string) {
-    const { error } = await requireSupabase().rpc('set_active_family', {
-      target_family_id: familyId,
-    });
-    throwOnError(error);
+    const session = await requireSession();
+    await apiRequest(`/families/${familyId}`);
+    await SecureStore.setItemAsync(
+      userStorageKey(ACTIVE_FAMILY_KEY, session.user.id),
+      familyId,
+    );
+    await rememberFamily(session.user.id, familyId);
   },
 
-  async createFamily(input: Pick<Family, 'name' | 'code' | 'origin'> & Partial<Pick<Family, 'description' | 'foundedYear'>>) {
-    const client = requireSupabase();
-    const { data, error } = await client.rpc('create_family', {
-      family_name: input.name,
-      family_code: input.code,
-      family_origin: input.origin,
+  async createFamily(
+    input: Pick<Family, 'name' | 'code' | 'origin'> &
+      Partial<Pick<Family, 'description' | 'foundedYear'>>,
+  ) {
+    const session = await requireSession();
+    const row = await apiRequest<Record<string, any>>('/families', {
+      method: 'POST',
+      body: {
+        name: input.name,
+        originPlace: input.origin || null,
+        description: input.description || null,
+      },
     });
-    throwOnError(error);
-    const created = Array.isArray(data) ? data[0] : data;
-    if (!created) throw new Error('FAMILY_CREATE_FAILED');
-    if (input.description || input.foundedYear) {
-      return this.updateFamily({
-        ...mapFamily(created, 'OWNER'),
-        description: input.description ?? '',
-        foundedYear: input.foundedYear,
-      });
-    }
-    return mapFamily(created, 'OWNER');
+    const id = String(row.id);
+    await rememberFamily(session.user.id, id);
+    await this.switchActiveFamily(id);
+    return mapFamily(row, roleForUser(session.user));
   },
 
   async updateFamily(family: Family) {
-    const { data, error } = await requireSupabase().rpc('update_owned_family', {
-      target_family_id: family.id,
-      family_name: family.name,
-      family_code: family.code,
-      family_origin: family.origin,
-      family_description: family.description,
-      family_founded_year: family.foundedYear ?? null,
-    });
-    throwOnError(error);
-    const updated = Array.isArray(data) ? data[0] : data;
-    if (!updated) throw new Error('FAMILY_UPDATE_FAILED');
-    return mapFamily(updated, family.role);
+    const row = await apiRequest<Record<string, any>>(
+      `/families/${family.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          name: family.name,
+          originPlace: family.origin || null,
+          description: family.description || null,
+          coverImageUrl: family.dashboardImageUrl || null,
+        },
+      },
+    );
+    return mapFamily(row, family.role);
   },
 
   async deleteFamily(familyId: string) {
-    const { error } = await requireSupabase().rpc('delete_owned_family', {
-      target_family_id: familyId,
-    });
-    throwOnError(error);
+    await apiRequest(`/families/${familyId}`, { method: 'DELETE' });
   },
 
-  async updateFamilyDashboard(familyId: string, input: Pick<Family, 'dashboardTitle' | 'dashboardMessage' | 'marqueeMessage' | 'dashboardImageUrl'>) {
-    const { data, error } = await requireSupabase().rpc('update_owned_family_dashboard_media', {
-      target_family_id: familyId,
-      new_dashboard_title: input.dashboardTitle ?? '',
-      new_dashboard_message: input.dashboardMessage ?? '',
-      new_marquee_message: input.marqueeMessage ?? '',
-      new_dashboard_image_url: input.dashboardImageUrl ?? null,
-    });
-    throwOnError(error);
-    const updated = Array.isArray(data) ? data[0] : data;
-    if (!updated) throw new Error('FAMILY_DASHBOARD_UPDATE_FAILED');
-    return mapFamily(updated, 'OWNER');
+  async updateFamilyDashboard(
+    familyId: string,
+    input: Pick<
+      Family,
+      | 'dashboardTitle'
+      | 'dashboardMessage'
+      | 'marqueeMessage'
+      | 'dashboardImageUrl'
+    >,
+  ) {
+    const session = await requireSession();
+    const row = await apiRequest<Record<string, any>>(
+      `/families/${familyId}`,
+      {
+        method: 'PATCH',
+        body: {
+          ...(input.dashboardTitle ? { name: input.dashboardTitle } : {}),
+          description: input.dashboardMessage ?? null,
+          coverImageUrl: input.dashboardImageUrl ?? null,
+        },
+      },
+    );
+    return mapFamily(row, roleForUser(session.user));
   },
 
   async addMember(familyId: string, member: Member) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { data, error } = await client
-      .from('members')
-      .insert({
-        family_id: familyId,
-        full_name: member.fullName,
-        initials: member.initials,
-        gender: member.gender,
-        birth_year: member.birthYear,
-        death_year: member.deathYear ?? null,
-        generation: member.generation,
-        branch: member.branch,
-        relation_label: member.relation ?? null,
-        status: member.status,
-        hometown: member.hometown,
-        address: member.address,
-        occupation: member.occupation,
-        biography: member.biography,
-        father_id: member.fatherId ?? null,
-        mother_id: member.motherId ?? null,
-        spouse_id: member.spouseId ?? null,
-        avatar_url: member.avatarUrl ?? null,
-        created_by: userData.user.id,
-      })
-      .select('*')
-      .single();
-    throwOnError(error);
-    return mapMember(data, [data]);
+    const row = await apiRequest<Record<string, any>>(
+      `/families/${familyId}/members`,
+      { method: 'POST', body: memberPayload(member) },
+    );
+    const memberId = String(row.id);
+    const parentIds = [member.fatherId, member.motherId].filter(
+      Boolean,
+    ) as string[];
+    await Promise.all(
+      parentIds.map((parentId) =>
+        apiRequest('/parent-child-relations', {
+          method: 'POST',
+          body: {
+            parentId: Number(parentId),
+            childId: Number(memberId),
+            relationType: 'biological_child',
+          },
+        }),
+      ),
+    );
+    if (member.spouseId) {
+      await apiRequest('/marriages', {
+        method: 'POST',
+        body: {
+          memberAId: Number(memberId),
+          memberBId: Number(member.spouseId),
+          status: 'ACTIVE',
+        },
+      });
+    }
+    return {
+      ...member,
+      id: memberId,
+      familyId,
+      avatarUrl: resolveApiAssetUrl(row.avatarUrl),
+    };
   },
 
-  async updateMember(familyId: string, member: Member) {
-    const { data, error } = await requireSupabase()
-      .from('members')
-      .update({
-        full_name: member.fullName,
-        initials: member.initials,
-        gender: member.gender,
-        birth_year: member.birthYear,
-        death_year: member.deathYear ?? null,
-        generation: member.generation,
-        branch: member.branch,
-        relation_label: member.relation ?? null,
-        status: member.status,
-        hometown: member.hometown,
-        address: member.address,
-        occupation: member.occupation,
-        biography: member.biography,
-        father_id: member.fatherId ?? null,
-        mother_id: member.motherId ?? null,
-        spouse_id: member.spouseId ?? null,
-        avatar_url: member.avatarUrl ?? null,
-      })
-      .eq('id', member.id)
-      .eq('family_id', familyId)
-      .select('*')
-      .single();
-    throwOnError(error);
-    return mapMember(data, [data]);
+  async updateMember(_familyId: string, member: Member) {
+    const row = await apiRequest<Record<string, any>>(
+      `/members/${member.id}`,
+      { method: 'PATCH', body: memberPayload(member) },
+    );
+    return {
+      ...member,
+      avatarUrl: resolveApiAssetUrl(row.avatarUrl),
+    };
   },
 
-  async deleteMember(familyId: string, memberId: string) {
-    const { error } = await requireSupabase()
-      .from('members')
-      .delete()
-      .eq('id', memberId)
-      .eq('family_id', familyId);
-    throwOnError(error);
+  async deleteMember(_familyId: string, memberId: string) {
+    await apiRequest(`/members/${memberId}`, { method: 'DELETE' });
   },
 
-  async saveEvent(familyId: string, event: Partial<FamilyEvent> & { title: string; startsAt: string }) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const payload = { family_id: familyId, title: event.title.trim(), description: event.description?.trim() ?? '', location: event.location?.trim() ?? '', starts_at: event.startsAt, ends_at: event.endsAt ?? null, visibility: event.visibility ?? 'INTERNAL', status: event.status ?? (event.cancelled ? 'CANCELLED' : 'UPCOMING'), event_type: event.eventType ?? 'OTHER', input_calendar: event.inputCalendar ?? 'SOLAR', recurrence: event.recurrence ?? { frequency: 'NONE', interval: 1 }, reminders: event.reminders ?? [], send_notification: event.sendNotification ?? false, cancel_reason: event.cancelReason ?? null };
-    const query = event.id ? client.from('family_events').update(payload).eq('id', event.id) : client.from('family_events').insert({ ...payload, created_by: userData.user.id });
-    const { data, error } = await query.select('*').single();
-    throwOnError(error);
-    return mapEvent(data);
+  async saveEvent(
+    familyId: string,
+    event: Partial<FamilyEvent> & { title: string; startsAt: string },
+  ) {
+    const row = await apiRequest<Record<string, any>>(
+      event.id ? `/events/${event.id}` : `/families/${familyId}/events`,
+      {
+        method: event.id ? 'PATCH' : 'POST',
+        body: eventPayload(event),
+      },
+    );
+    return mapEvent(row);
   },
 
-  async saveArticle(familyId: string, article: Partial<Article> & { title: string }) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const status = article.status ?? 'DRAFT';
-    const payload = { family_id: familyId, title: article.title.trim(), summary: article.summary?.trim() ?? '', content: article.content?.trim() ?? '', category: article.category?.trim() || 'Tin tức', visibility: article.visibility ?? 'INTERNAL', status, published_at: status === 'PUBLISHED' ? new Date().toISOString() : null, cover_url: article.coverUrl ?? null, content_blocks: article.contentBlocks ?? [] };
-    const query = article.id ? client.from('posts').update(payload).eq('id', article.id) : client.from('posts').insert({ ...payload, author_id: userData.user.id });
-    const { data, error } = await query.select('*').single();
-    throwOnError(error);
-    return mapArticle(data);
+  async saveArticle(
+    familyId: string,
+    article: Partial<Article> & { title: string },
+  ) {
+    const row = await apiRequest<Record<string, any>>(
+      article.id ? `/posts/${article.id}` : `/families/${familyId}/posts`,
+      {
+        method: article.id ? 'PATCH' : 'POST',
+        body: articlePayload(article),
+      },
+    );
+    return mapArticle(row);
   },
 
-  async saveAlbum(familyId: string, album: Partial<Album> & { title: string }) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const payload = { family_id: familyId, title: album.title.trim(), description: album.description?.trim() ?? '', visibility: album.visibility ?? 'INTERNAL', accent: album.accent ?? '#7A1F2B' };
-    const query = album.id ? client.from('albums').update(payload).eq('id', album.id) : client.from('albums').insert({ ...payload, created_by: userData.user.id });
-    const { data, error } = await query.select('*').single();
-    throwOnError(error);
-    return mapAlbum(data);
+  async saveAlbum(
+    familyId: string,
+    album: Partial<Album> & { title: string },
+  ) {
+    const row = await apiRequest<Record<string, any>>(
+      album.id ? `/albums/${album.id}` : `/families/${familyId}/albums`,
+      {
+        method: album.id ? 'PATCH' : 'POST',
+        body: {
+          title: album.title,
+          description: album.description ?? null,
+          visibility: album.visibility ?? 'INTERNAL',
+          status: 'VISIBLE',
+          coverImage:
+            album.accent && !album.accent.startsWith('#')
+              ? album.accent
+              : null,
+        },
+      },
+    );
+    return mapAlbum(row, row.media ?? []);
   },
 
   async deleteActivity(kind: 'event' | 'article' | 'album', id: string) {
-    const table = kind === 'event' ? 'family_events' : kind === 'article' ? 'posts' : 'albums';
-    const { error } = await requireSupabase().from(table).delete().eq('id', id);
-    throwOnError(error);
+    const resource =
+      kind === 'event' ? 'events' : kind === 'article' ? 'posts' : 'albums';
+    await apiRequest(`/${resource}/${id}`, { method: 'DELETE' });
   },
 
   async deleteMedia(media: MediaAsset) {
-    const client = requireSupabase();
-    const { error: storageError } = await client.storage.from(media.bucket).remove([media.path]);
-    throwOnError(storageError);
-    const { error: rowError } = await client.from('media_assets').delete().eq('id', media.id);
-    throwOnError(rowError);
+    if (!media.albumId) throw new Error('Thiếu mã album của tệp.');
+    await apiRequest(`/albums/${media.albumId}/media/${media.id}`, {
+      method: 'DELETE',
+    });
   },
 
   async updateMediaCaption(media: MediaAsset, caption: string) {
-    const { error } = await requireSupabase()
-      .from('media_assets')
-      .update({ caption: caption.trim() })
-      .eq('id', media.id);
-    throwOnError(error);
+    if (!media.albumId) throw new Error('Thiếu mã album của tệp.');
+    await apiRequest(`/albums/${media.albumId}/media/${media.id}`, {
+      method: 'PATCH',
+      body: { description: caption },
+    });
   },
 
   async createMemberEditProposal(
     familyId: string,
     proposal: MemberEditProposal,
   ) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { error } = await client.from('member_edit_requests').insert({
-      family_id: familyId,
-      member_id: proposal.memberId,
-      requested_by: userData.user.id,
-      changes: proposal.changes,
+    const session = await requireSession();
+    const changes: Record<string, { old: null; new: unknown }> = {};
+    const add = (key: string, value: unknown) => {
+      if (value !== undefined) changes[key] = { old: null, new: value };
+    };
+    add('fullName', proposal.changes.fullName);
+    add('dateOfBirth', dateFromYear(proposal.changes.birthYear));
+    add('dateOfDeath', dateFromYear(proposal.changes.deathYear));
+    add('placeOfBirth', proposal.changes.hometown);
+    add('currentAddress', proposal.changes.address);
+    add('occupation', proposal.changes.occupation);
+    add('biography', proposal.changes.biography);
+    add(
+      'isDeceased',
+      proposal.changes.status === undefined
+        ? undefined
+        : proposal.changes.status === 'deceased',
+    );
+    await apiRequest(`/families/${familyId}/edit-requests`, {
+      method: 'POST',
+      body: {
+        targetMemberId: Number(proposal.memberId),
+        requestType: 'edit_member',
+        changes,
+        reason: 'Đề xuất cập nhật thông tin từ ứng dụng Android',
+        submittedByName: proposal.requestedBy || session.user.name || session.user.email,
+      },
     });
-    throwOnError(error);
   },
 
   async reviewMemberEditProposal(id: string, approve: boolean) {
-    const { error } = await requireSupabase().rpc(
-      'review_member_edit_request',
-      { request_id: id, approve },
-    );
-    throwOnError(error);
-  },
-
-  async createFamilyLinkRequest(
-    familyId: string,
-    memberId: string,
-  ) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('username')
-      .eq('id', userData.user.id)
-      .single();
-    throwOnError(profileError);
-    if (!profile) throw new Error('PROFILE_NOT_FOUND');
-    const { error } = await client.from('family_link_requests').insert({
-      family_id: familyId,
-      member_id: memberId,
-      user_id: userData.user.id,
-      username: profile.username,
+    const session = await requireSession();
+    await apiRequest(`/edit-requests/${id}/${approve ? 'approve' : 'reject'}`, {
+      method: 'PATCH',
+      body: { reviewedBy: session.user.name || session.user.email },
     });
-    throwOnError(error);
   },
 
-  async reviewFamilyLinkRequest(id: string, approve: boolean) {
-    const { error } = await requireSupabase().rpc(
-      'review_family_link_request',
-      { request_id: id, approve },
+  async createFamilyLinkRequest(_familyId: string, _memberId: string) {
+    throw new Error(
+      'Backend web không có nghiệp vụ liên kết tài khoản với thành viên.',
     );
-    throwOnError(error);
   },
 
-  async unlinkCurrentAccount(familyId: string) {
-    const { error } = await requireSupabase().rpc('unlink_current_account', {
-      target_family_id: familyId,
-    });
-    throwOnError(error);
+  async reviewFamilyLinkRequest(_id: string, _approve: boolean) {
+    throw new Error(
+      'Backend web không có nghiệp vụ duyệt liên kết tài khoản.',
+    );
+  },
+
+  async unlinkCurrentAccount(_familyId: string) {
+    throw new Error(
+      'Backend web không có nghiệp vụ hủy liên kết tài khoản.',
+    );
   },
 
   async markNotificationRead(id: string) {
-    const { error } = await requireSupabase()
-      .from('notifications')
-      .update({ read_at: new Date().toISOString() })
-      .eq('id', id);
-    throwOnError(error);
+    const session = await requireSession();
+    const key = userStorageKey(NOTIFICATIONS_KEY, session.user.id);
+    const notifications = await readJson<AppNotification[]>(key, []);
+    await writeJson(
+      key,
+      notifications.map((item) =>
+        item.id === id ? { ...item, unread: false } : item,
+      ),
+    );
   },
 
   async markAllNotificationsRead() {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { error } = await client
-      .from('notifications')
-      .update({ read_at: new Date().toISOString() })
-      .eq('user_id', userData.user.id)
-      .is('read_at', null);
-    throwOnError(error);
+    const session = await requireSession();
+    const key = userStorageKey(NOTIFICATIONS_KEY, session.user.id);
+    const notifications = await readJson<AppNotification[]>(key, []);
+    await writeJson(
+      key,
+      notifications.map((item) => ({ ...item, unread: false })),
+    );
   },
 
-  async addNotification(notification: AppNotification, familyId?: string) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { error } = await client.from('notifications').insert({
-      user_id: userData.user.id,
-      family_id: familyId ?? null,
-      type: notification.type,
-      title: notification.title,
-      message: notification.message,
-      read_at: notification.unread ? null : new Date().toISOString(),
-    });
-    throwOnError(error);
+  async addNotification(
+    notification: AppNotification,
+    _familyId?: string,
+  ) {
+    const session = await requireSession();
+    const key = userStorageKey(NOTIFICATIONS_KEY, session.user.id);
+    const notifications = await readJson<AppNotification[]>(key, []);
+    await writeJson(key, [notification, ...notifications].slice(0, 100));
   },
 
   async updateNotificationPreferences(
     preferences: NotificationPreferences,
   ) {
-    const client = requireSupabase();
-    const { data: userData, error: userError } = await client.auth.getUser();
-    throwOnError(userError);
-    if (!userData.user) throw new Error('AUTH_REQUIRED');
-    const { error } = await client.from('notification_preferences').upsert({
-      user_id: userData.user.id,
-      events: preferences.events,
-      articles: preferences.articles,
-      member_changes: preferences.memberChanges,
-      sound: preferences.sound,
-    });
-    throwOnError(error);
+    const session = await requireSession();
+    await writeJson(
+      userStorageKey(PREFERENCES_KEY, session.user.id),
+      preferences,
+    );
   },
 
   async searchFamilies(query: string) {
-    const normalized = query.trim();
+    const session = await requireSession();
+    const normalized = query.trim().toLowerCase();
     if (!normalized) return [];
-    const { data, error } = await requireSupabase().rpc('search_families', {
-      search_term: normalized,
-      result_limit: 10,
-    });
-    throwOnError(error);
-    return (data ?? []).map((row: any) => ({
-      id: row.id,
-      code: row.code,
-      name: row.name,
-      origin: row.origin,
-      foundedYear: row.founded_year ?? undefined,
-      description: row.description,
-      role: 'VIEWER' as const,
-    }));
+    const ids = await knownFamilyIds(session.user.id);
+    if (/^\d+$/.test(normalized) && !ids.includes(normalized)) {
+      ids.push(normalized);
+    }
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          return await apiRequest<Record<string, any>>(`/families/${id}`);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        }
+      }),
+    );
+    return results
+      .filter(Boolean)
+      .map((family) => mapFamily(family!, 'VIEWER'))
+      .filter(
+        (family) =>
+          family.id === normalized ||
+          family.name.toLowerCase().includes(normalized) ||
+          family.origin.toLowerCase().includes(normalized),
+      );
   },
 
   async listFamilyCandidates(familyId: string) {
-    const { data, error } = await requireSupabase().rpc(
-      'search_family_candidates',
-      { target_family_id: familyId },
+    const workspace = await apiRequest<FamilyWorkspaceResponse>(
+      `/families/${familyId}/members`,
     );
-    throwOnError(error);
-    return (data ?? []).map((row: any): Member => ({
-      id: row.id,
-      familyId,
-      fullName: row.full_name,
-      initials: row.initials,
-      gender: row.gender,
-      birthYear: row.birth_year,
-      generation: row.generation,
-      branch: row.branch,
-      status: 'living',
-      hometown: '',
-      address: '',
-      occupation: '',
-      biography: '',
-      childIds: [],
-    }));
+    return mapMembers(workspace);
   },
 };

@@ -189,6 +189,7 @@ export interface AppNotification {
 export interface MediaAsset {
   id: string;
   familyId?: string;
+  albumId?: string;
   ownerId: string;
   memberId?: string;
   bucket: 'avatars' | 'family-media';

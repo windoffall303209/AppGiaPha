@@ -66,7 +66,7 @@ export function AccountScreen({
     (request) =>
       request.username === currentUsername && request.status === 'pending',
   );
-  const isDemoAccount = currentUsername === 'namvu';
+  const isDemoAccount = currentUsername === 'admin@test.com';
   const displayName = currentProfile.fullName || (isDemoAccount ? 'Nam Vũ' : currentUsername);
   const initials = isDemoAccount
     ? 'NV'

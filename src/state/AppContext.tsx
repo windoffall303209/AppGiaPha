@@ -13,9 +13,9 @@ import {
   WorkspaceData,
 } from '../services/backendService';
 import {
-  isSupabaseConfigured,
-  supabase,
-} from '../services/supabaseClient';
+  hasApiSession,
+  isApiConfigured,
+} from '../services/apiClient';
 import {
   AppNotification,
   Album,
@@ -139,9 +139,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, []);
 
   const refreshData = useCallback(async () => {
-    if (!isSupabaseConfigured) {
+    if (!isApiConfigured) {
       setBackendError(
-        'Ứng dụng chưa được cấu hình Supabase. Hãy khai báo biến môi trường trong tệp .env.',
+        'Ứng dụng chưa được cấu hình REST API. Hãy khai báo EXPO_PUBLIC_API_URL trong tệp .env.',
       );
       return;
     }
@@ -161,10 +161,10 @@ export function AppProvider({ children }: PropsWithChildren) {
     let mounted = true;
 
     const hydrate = async () => {
-      if (!isSupabaseConfigured || !supabase) {
+      if (!isApiConfigured) {
         if (mounted) {
           setBackendError(
-            'Thiếu cấu hình Supabase. Sao chép .env.example thành .env và điền URL cùng Publishable Key.',
+            'Thiếu EXPO_PUBLIC_API_URL. Sao chép .env.example thành .env và điền địa chỉ API của website.',
           );
           setHydrated(true);
         }
@@ -172,9 +172,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       }
 
       try {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (data.session) {
+        if (await hasApiSession()) {
           const nextWorkspace = await backendService.getWorkspace();
           if (mounted) {
             setWorkspace(nextWorkspace);
@@ -192,20 +190,9 @@ export function AppProvider({ children }: PropsWithChildren) {
     };
 
     void hydrate();
-    const { data: authListener } = supabase?.auth.onAuthStateChange(
-      (event, session) => {
-        if (!mounted) return;
-        if (event === 'SIGNED_OUT' || !session) {
-          clearWorkspace();
-        } else {
-          setAuthenticated(true);
-        }
-      },
-    ) ?? { data: { subscription: undefined } };
 
     return () => {
       mounted = false;
-      authListener.subscription?.unsubscribe();
     };
   }, [clearWorkspace]);
 
@@ -227,8 +214,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   ): Promise<RegisterResult> => {
     const normalizedUsername = username.trim().toLowerCase();
     if (
-      normalizedUsername.length < 4 ||
-      !/^[a-z0-9._]+$/.test(normalizedUsername) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedUsername) ||
       password.length < 6 ||
       password !== passwordConfirmation
     ) {
@@ -452,7 +438,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     () => ({
       hydrated,
       authenticated,
-      backendReady: isSupabaseConfigured,
+      backendReady: isApiConfigured,
       backendError,
       currentUserId: workspace?.userId,
       currentUsername: workspace?.username ?? '',

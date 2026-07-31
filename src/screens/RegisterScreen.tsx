@@ -35,11 +35,11 @@ export function RegisterScreen({ onBackToLogin }: RegisterScreenProps) {
     setLoading(false);
 
     if (result === 'duplicate') {
-      Alert.alert('Tên đăng nhập đã tồn tại', 'Vui lòng chọn một tên đăng nhập khác.');
+      Alert.alert('Email đã tồn tại', 'Vui lòng sử dụng một địa chỉ email khác.');
     } else if (result === 'invalid') {
       Alert.alert(
         'Thông tin chưa hợp lệ',
-        'Tên đăng nhập cần ít nhất 4 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm hoặc gạch dưới. Mật khẩu cần ít nhất 6 ký tự và hai lần nhập phải trùng nhau.',
+        'Email chưa hợp lệ. Mật khẩu cần ít nhất 6 ký tự và hai lần nhập phải trùng nhau.',
       );
     }
   };
@@ -112,14 +112,15 @@ export function RegisterScreen({ onBackToLogin }: RegisterScreenProps) {
 
           <View style={styles.form}>
             <View style={styles.fieldGroup}>
-              <AppText variant="label">Tên đăng nhập</AppText>
+              <AppText variant="label">Email</AppText>
               <View style={styles.inputShell}>
                 <Ionicons color={colors.textSecondary} name="person-outline" size={19} />
                 <TextInput
                   autoCapitalize="none"
-                  autoComplete="username-new"
+                  autoComplete="email"
+                  keyboardType="email-address"
                   onChangeText={setUsername}
-                  placeholder="Ví dụ: nguyenvana"
+                  placeholder="Ví dụ: nguyenvana@example.com"
                   placeholderTextColor={colors.textSecondary}
                   returnKeyType="next"
                   style={styles.input}
@@ -127,7 +128,7 @@ export function RegisterScreen({ onBackToLogin }: RegisterScreenProps) {
                 />
               </View>
               <AppText color={colors.textSecondary} variant="caption">
-                Ít nhất 4 ký tự, không có khoảng trắng hoặc dấu tiếng Việt.
+                Dùng địa chỉ email để đăng nhập giống website.
               </AppText>
             </View>
 
