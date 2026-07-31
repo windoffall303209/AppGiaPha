@@ -296,13 +296,15 @@ function mapAlbum(row: Record<string, any>, mediaRows: Record<string, any>[]): A
   const familyId = String(row.familyId);
   const albumId = String(row.id);
   const media = mediaRows.map((item) => mapMedia(item, familyId, albumId));
+  const albumColors = ['#7A1F2B', '#1F5D50', '#6B4E71', '#8A5A20'];
   return {
     id: albumId,
     title: row.title,
     description: row.description ?? '',
     itemCount: media.length,
     visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
-    accent: resolveApiAssetUrl(row.coverImage) ?? '#7C3AED',
+    accent: albumColors[Number(row.id) % albumColors.length],
+    coverUrl: resolveApiAssetUrl(row.coverImage),
     createdAt: row.createdAt,
     media,
   };
@@ -507,6 +509,7 @@ export const backendService = {
       if (session?.refreshToken) {
         await apiRequest('/auth/logout', {
           method: 'POST',
+          auth: false,
           body: { refreshToken: session.refreshToken },
         });
       }
@@ -520,6 +523,7 @@ export const backendService = {
     try {
       await apiRequest('/auth/change-password', {
         method: 'POST',
+        auth: false,
         body: {
           email: session.user.email,
           currentPassword,
@@ -811,10 +815,9 @@ export const backendService = {
           description: album.description ?? null,
           visibility: album.visibility ?? 'INTERNAL',
           status: 'VISIBLE',
-          coverImage:
-            album.accent && !album.accent.startsWith('#')
-              ? album.accent
-              : null,
+          ...(album.coverUrl !== undefined
+            ? { coverImage: album.coverUrl || null }
+            : {}),
         },
       },
     );

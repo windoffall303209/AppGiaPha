@@ -62,7 +62,7 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
           : content;
         await saveArticle({ id: current?.id, title, summary, content: plainContent, category, visibility, coverUrl, contentBlocks: validBlocks, status: publicationStatus });
       }
-      if (kind === 'album') await saveAlbum({ id: current?.id, title, description: summary, visibility, accent: album?.accent ?? '#7A1F2B' });
+      if (kind === 'album') await saveAlbum({ id: current?.id, title, description: summary, visibility, accent: album?.accent ?? '#7A1F2B', coverUrl: album?.coverUrl });
       onSaved();
     } catch (error) {
       Alert.alert('Không thể lưu', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.');

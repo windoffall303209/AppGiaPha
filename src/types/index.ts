@@ -173,6 +173,7 @@ export interface Album {
   itemCount: number;
   visibility: 'PUBLIC' | 'INTERNAL';
   accent: string;
+  coverUrl?: string;
   createdAt?: string;
   media?: MediaAsset[];
 }
