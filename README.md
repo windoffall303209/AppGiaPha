@@ -70,6 +70,8 @@ npm run build:android:standalone
 Hai lệnh build Android trên đều tạo APK release đa kiến trúc độc lập tại
 `android/app/build/outputs/apk/release/app-release.apk`.
 Thư mục `android` là đầu ra prebuild và không được lưu vào Git.
+Lệnh `npm run prebuild:android` tự tạo `android/local.properties` với đường dẫn
+Android SDK để có thể Sync/Build trực tiếp bằng Android Studio.
 
 Build trên EAS:
 
