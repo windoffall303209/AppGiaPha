@@ -3,7 +3,9 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 
 import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
+import { Avatar } from '../components/Avatar';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useImageUpload } from '../hooks/useImageUpload';
 import { useApp } from '../state/AppContext';
 import { colors, fonts, radii, spacing } from '../theme/tokens';
 import { Gender, Member, MemberStatus } from '../types';
@@ -16,44 +18,63 @@ interface AddMemberScreenProps {
 }
 
 export function AddMemberScreen({ onBack, onCreated, member: existingMember, onDeleted }: AddMemberScreenProps) {
-  const { addMember, addNotification, deleteMember, familyMembers, updateMember } = useApp();
+  const { activeFamily, addMember, addNotification, deleteMember, familyMembers, updateMember } = useApp();
+  const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
   const [fullName, setFullName] = useState(existingMember?.fullName ?? '');
-  const [birthYear, setBirthYear] = useState(existingMember ? String(existingMember.birthYear) : '');
-  const [deathYear, setDeathYear] = useState(existingMember?.deathYear ? String(existingMember.deathYear) : '');
+  const [otherName, setOtherName] = useState(existingMember?.otherName ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(
+    existingMember?.dateOfBirth?.slice(0, 10) ??
+      (existingMember ? `${existingMember.birthYear}-01-01` : ''),
+  );
+  const [dateOfDeath, setDateOfDeath] = useState(
+    existingMember?.dateOfDeath?.slice(0, 10) ??
+      (existingMember?.deathYear ? `${existingMember.deathYear}-01-01` : ''),
+  );
   const [gender, setGender] = useState<Gender>(existingMember?.gender ?? 'male');
   const [status, setStatus] = useState<MemberStatus>(existingMember?.status ?? 'living');
+  const [isInLaw, setIsInLaw] = useState(existingMember?.isInLaw ?? false);
   const [hometown, setHometown] = useState(existingMember?.hometown ?? '');
   const [address, setAddress] = useState(existingMember?.address ?? '');
+  const [education, setEducation] = useState(existingMember?.education ?? '');
   const [occupation, setOccupation] = useState(existingMember?.occupation ?? '');
   const [biography, setBiography] = useState(existingMember?.biography ?? '');
-  const [branch, setBranch] = useState(existingMember?.branch ?? 'Chi 1');
+  const [note, setNote] = useState(existingMember?.note ?? '');
+  const [role, setRole] = useState(
+    existingMember?.role ?? (existingMember?.isInLaw ? '' : existingMember?.branch) ?? '',
+  );
   const [fatherId, setFatherId] = useState<string | undefined>(existingMember?.fatherId);
   const [motherId, setMotherId] = useState<string | undefined>(existingMember?.motherId);
   const [spouseId, setSpouseId] = useState<string | undefined>(existingMember?.spouseId);
+  const [avatarUrl, setAvatarUrl] = useState(existingMember?.avatarUrl ?? '');
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    const parsedYear = Number(birthYear);
-    const parsedDeathYear = deathYear ? Number(deathYear) : undefined;
+    const birthDate = parseIsoDate(dateOfBirth);
+    const deathDate = status === 'deceased' ? parseIsoDate(dateOfDeath) : undefined;
+    const parsedYear = birthDate?.getUTCFullYear() ?? Number.NaN;
+    const parsedDeathYear = deathDate?.getUTCFullYear();
     const currentYear = new Date().getFullYear();
     const parents = [fatherId, motherId]
       .map((id) => familyMembers.find((member) => member.id === id))
       .filter((parent): parent is Member => Boolean(parent));
     if (
       !fullName.trim() ||
+      !birthDate ||
       !Number.isInteger(parsedYear) ||
       parsedYear < 1800 ||
       parsedYear > currentYear ||
       parents.some((parent) => parsedYear <= parent.birthYear) ||
       (status === 'deceased' &&
-        (parsedDeathYear === undefined ||
+        (!deathDate ||
+          parsedDeathYear === undefined ||
           !Number.isInteger(parsedDeathYear) ||
           parsedDeathYear < parsedYear ||
-          parsedDeathYear > currentYear))
+          parsedDeathYear > currentYear ||
+          deathDate < birthDate))
     ) {
       Alert.alert(
         'Thông tin chưa hợp lệ',
-        'Kiểm tra họ tên, năm sinh, năm mất và quan hệ cha mẹ. Năm sinh phải sau năm sinh của cha mẹ.',
+        'Kiểm tra họ tên, ngày sinh, ngày mất và quan hệ cha mẹ. Ngày dùng định dạng YYYY-MM-DD.',
       );
       return;
     }
@@ -70,21 +91,29 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
     const member: Member = {
       id: existingMember?.id ?? `member-${Date.now()}`,
       fullName: fullName.trim(),
+      otherName: otherName.trim() || undefined,
       initials,
       gender,
       birthYear: parsedYear,
+      dateOfBirth,
       deathYear: status === 'deceased' ? parsedDeathYear : undefined,
+      dateOfDeath: status === 'deceased' ? dateOfDeath : undefined,
       generation,
-      branch: branch.trim() || 'Chưa phân chi',
+      branch: isInLaw ? 'Dâu/rể' : role.trim() || 'Chưa xác định vai trò',
+      role: role.trim() || undefined,
+      isInLaw,
       status,
       hometown: hometown.trim() || 'Chưa cập nhật',
       address: address.trim() || 'Chưa cập nhật',
+      education: education.trim() || undefined,
       occupation: occupation.trim() || 'Chưa cập nhật',
       biography:
         biography.trim() || 'Hồ sơ vừa được thêm và đang chờ bổ sung thông tin.',
+      note: note.trim() || undefined,
       fatherId,
       motherId,
       spouseId,
+      avatarUrl: avatarUrl || undefined,
       childIds: existingMember?.childIds ?? [],
     };
 
@@ -97,7 +126,7 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
         id: `member-${existingMember ? 'updated' : 'added'}-${Date.now()}`,
         type: 'member',
         title: existingMember ? 'Đã cập nhật thành viên' : 'Đã thêm thành viên',
-        message: `${member.fullName} đã ${existingMember ? 'được cập nhật' : 'được thêm'} trong ${member.branch}.`,
+        message: `${member.fullName} đã ${existingMember ? 'được cập nhật' : 'được thêm'} trong gia phả.`,
         time: 'Vừa xong',
         unread: true,
       });
@@ -107,6 +136,19 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
     } finally {
       setSaving(false);
     }
+  };
+
+  const chooseAvatar = async () => {
+    if (!activeFamily) return;
+    const uploaded = await pickAndUpload({
+      allowsEditing: true,
+      bucket: 'avatars',
+      entityId: existingMember?.id,
+      entityType: 'member',
+      familyId: activeFamily.id,
+      memberId: existingMember?.id,
+    });
+    if (uploaded) setAvatarUrl(uploaded.publicUrl);
   };
 
   const remove = () => {
@@ -132,6 +174,15 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
           </AppText>
         </View>
 
+        <View style={styles.avatarSection}>
+          <Avatar imageUrl={avatarUrl || undefined} initials={existingMember?.initials || fullName.trim().slice(0, 2).toUpperCase() || 'TV'} size={88} />
+          <View style={styles.avatarActions}>
+            <AppButton icon="camera-outline" label="Chọn ảnh đại diện" loading={uploading} onPress={() => void chooseAvatar()} variant="outline" />
+            {avatarUrl ? <Pressable onPress={() => setAvatarUrl('')}><AppText color={colors.error} variant="caption">Xóa ảnh đã chọn</AppText></Pressable> : null}
+          </View>
+        </View>
+        {uploadError ? <AppText color={colors.error} variant="caption">{uploadError}</AppText> : null}
+
         <Field
           label="Họ và tên *"
           onChangeText={setFullName}
@@ -139,12 +190,17 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
           value={fullName}
         />
         <Field
-          keyboardType="number-pad"
-          label="Năm sinh *"
-          maxLength={4}
-          onChangeText={setBirthYear}
-          placeholder="Ví dụ: 2002"
-          value={birthYear}
+          label="Tên gọi khác"
+          onChangeText={setOtherName}
+          placeholder="Tên thường gọi hoặc tên húy"
+          value={otherName}
+        />
+        <Field
+          label="Ngày sinh *"
+          maxLength={10}
+          onChangeText={setDateOfBirth}
+          placeholder="YYYY-MM-DD"
+          value={dateOfBirth}
         />
 
         <View style={styles.field}>
@@ -153,12 +209,36 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
             {[
               ['male', 'Nam'],
               ['female', 'Nữ'],
+              ['unknown', 'Chưa rõ'],
             ].map(([key, label]) => {
               const selected = gender === key;
               return (
                 <Pressable
                   key={key}
                   onPress={() => setGender(key as Gender)}
+                  style={[styles.gender, selected && styles.genderSelected]}
+                >
+                  <AppText color={selected ? colors.inverse : colors.textSecondary}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.field}>
+          <AppText variant="label">Quan hệ với dòng họ</AppText>
+          <View style={styles.genderRow}>
+            {[
+              [false, 'Huyết thống'],
+              [true, 'Dâu/Rể'],
+            ].map(([key, label]) => {
+              const selected = isInLaw === key;
+              return (
+                <Pressable
+                  key={String(key)}
+                  onPress={() => setIsInLaw(key as boolean)}
                   style={[styles.gender, selected && styles.genderSelected]}
                 >
                   <AppText color={selected ? colors.inverse : colors.textSecondary}>
@@ -195,12 +275,11 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
 
         {status === 'deceased' ? (
           <Field
-            keyboardType="number-pad"
-            label="Năm mất *"
-            maxLength={4}
-            onChangeText={setDeathYear}
-            placeholder="Không được trước năm sinh"
-            value={deathYear}
+            label="Ngày mất *"
+            maxLength={10}
+            onChangeText={setDateOfDeath}
+            placeholder="YYYY-MM-DD"
+            value={dateOfDeath}
           />
         ) : null}
 
@@ -236,6 +315,12 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
           value={address}
         />
         <Field
+          label="Trình độ"
+          onChangeText={setEducation}
+          placeholder="Ví dụ: Đại học"
+          value={education}
+        />
+        <Field
           label="Nghề nghiệp"
           onChangeText={setOccupation}
           placeholder="Nghề nghiệp hiện tại"
@@ -250,16 +335,31 @@ export function AddMemberScreen({ onBack, onCreated, member: existingMember, onD
         />
 
         <Field
-          label="Chi/nhánh"
-          onChangeText={setBranch}
-          placeholder="Ví dụ: Chi 1"
-          value={branch}
+          label="Vai trò"
+          onChangeText={setRole}
+          placeholder="Ví dụ: Trưởng họ"
+          value={role}
+        />
+        <Field
+          label="Ghi chú"
+          multiline
+          onChangeText={setNote}
+          placeholder="Thông tin bổ sung"
+          value={note}
         />
 
         <AppButton label={existingMember ? 'Lưu thay đổi' : 'Lưu thành viên'} loading={saving} onPress={() => void save()} />
       </ScrollView>
     </View>
   );
+}
+
+function parseIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value
+    ? undefined
+    : date;
 }
 
 interface FieldProps {
@@ -365,6 +465,21 @@ const styles = StyleSheet.create({
   },
   intro: {
     gap: spacing.xs,
+  },
+  avatarSection: {
+    alignItems: 'center',
+    backgroundColor: colors.raised,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.lg,
+    padding: spacing.lg,
+  },
+  avatarActions: {
+    alignItems: 'flex-start',
+    flex: 1,
+    gap: spacing.sm,
   },
   field: {
     gap: spacing.sm,

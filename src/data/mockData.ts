@@ -150,7 +150,7 @@ export const events: FamilyEvent[] = [
     time: '08:00',
     location: 'Từ đường dòng họ',
     description: 'Lễ dâng hương và gặp mặt thường niên của các chi trong dòng họ.',
-    visibility: 'INTERNAL',
+    visibility: 'FAMILY',
   },
   {
     id: 'event-2',
@@ -161,7 +161,7 @@ export const events: FamilyEvent[] = [
     time: '19:30',
     location: 'Trực tuyến',
     description: 'Tổng kết công tác cập nhật gia phả và chuẩn bị chương trình khuyến học.',
-    visibility: 'INTERNAL',
+    visibility: 'FAMILY',
   },
   {
     id: 'event-3',
@@ -183,7 +183,7 @@ export const articles: Article[] = [
     summary: 'Vinh danh 18 học sinh, sinh viên đạt thành tích xuất sắc trong năm học vừa qua.',
     category: 'Khuyến học',
     publishedAt: '2 giờ trước',
-    visibility: 'INTERNAL',
+    visibility: 'FAMILY',
     status: 'PUBLISHED',
   },
   {
@@ -201,7 +201,7 @@ export const articles: Article[] = [
     summary: 'Thông tin chương trình, thời gian và đầu mối đăng ký tham dự.',
     category: 'Thông báo',
     publishedAt: '08/07/2026',
-    visibility: 'INTERNAL',
+    visibility: 'FAMILY',
     status: 'PUBLISHED',
   },
 ];
@@ -267,4 +267,3 @@ export const initialNotifications: AppNotification[] = [
     unread: false,
   },
 ];
-

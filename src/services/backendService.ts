@@ -54,6 +54,7 @@ const DEFAULT_FAMILY_ID =
 const ACTIVE_FAMILY_KEY = 'gia-pha-viet-active-family';
 const KNOWN_FAMILIES_KEY = 'gia-pha-viet-known-families';
 const PROFILE_KEY = 'gia-pha-viet-local-profile';
+const DASHBOARD_SETTINGS_KEY = 'gia-pha-viet-dashboard-settings';
 const NOTIFICATIONS_KEY = 'gia-pha-viet-local-notifications';
 const PREFERENCES_KEY = 'gia-pha-viet-notification-preferences';
 
@@ -156,18 +157,25 @@ function mapMembers(workspace: FamilyWorkspaceResponse): Member[] {
       id: rowId,
       familyId: String(row.familyId),
       fullName: row.fullName,
+      otherName: row.otherName ?? undefined,
       initials: initials(row.fullName),
-      gender: row.gender === 'female' ? 'female' : 'male',
+      gender: row.gender === 'female' || row.gender === 'male' ? row.gender : 'unknown',
       birthYear: yearOf(row.dateOfBirth) ?? new Date().getFullYear(),
+      dateOfBirth: row.dateOfBirth ?? undefined,
       deathYear: yearOf(row.dateOfDeath),
+      dateOfDeath: row.dateOfDeath ?? undefined,
       generation: row.generation ?? 1,
       branch: row.isInLaw ? 'Dâu/rể' : row.role ?? '',
+      role: row.role ?? undefined,
+      isInLaw: Boolean(row.isInLaw),
       relation: row.otherName ?? row.role ?? undefined,
       status: row.isDeceased ? 'deceased' : 'living',
       hometown: row.placeOfBirth ?? '',
       address: row.currentAddress ?? '',
+      education: row.education ?? undefined,
       occupation: row.occupation ?? '',
-      biography: row.biography ?? row.note ?? '',
+      biography: row.biography ?? '',
+      note: row.note ?? undefined,
       fatherId: parents.find((parent) => parent.gender === 'male')
         ? String(parents.find((parent) => parent.gender === 'male')!.id)
         : undefined,
@@ -213,7 +221,10 @@ function mapEvent(row: Record<string, any>): FamilyEvent {
     }),
     location: row.location ?? '',
     description: row.description ?? '',
-    visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
+    visibility:
+      row.visibility === 'PUBLIC' || row.visibility === 'ADMIN_ONLY'
+        ? row.visibility
+        : 'FAMILY',
     cancelled: row.status === 'CANCELLED',
     startsAt: row.startAt,
     endsAt: row.endAt ?? undefined,
@@ -227,6 +238,7 @@ function mapEvent(row: Record<string, any>): FamilyEvent {
     reminders: Array.isArray(metadata.reminders) ? metadata.reminders : [],
     sendNotification: Boolean(metadata.sendNotification),
     cancelReason: metadata.cancelReason,
+    coverUrl: resolveApiAssetUrl(row.coverImageUrl),
   };
 }
 
@@ -248,13 +260,15 @@ function mapArticle(row: Record<string, any>): Article {
     publishedAt: row.publishedAt
       ? new Date(row.publishedAt).toLocaleDateString('vi-VN')
       : 'Bản nháp',
-    visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
-    status:
-      row.status === 'PUBLISHED'
-        ? 'PUBLISHED'
-        : row.status === 'DRAFT'
-          ? 'DRAFT'
-          : 'HIDDEN',
+    visibility:
+      row.visibility === 'PUBLIC' || row.visibility === 'ADMIN_ONLY'
+        ? row.visibility
+        : 'FAMILY',
+    status: ['DRAFT', 'PENDING', 'PUBLISHED', 'REJECTED', 'ARCHIVED'].includes(
+      row.status,
+    )
+      ? row.status
+      : 'DRAFT',
     content: plainContent,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -303,6 +317,7 @@ function mapAlbum(row: Record<string, any>, mediaRows: Record<string, any>[]): A
     description: row.description ?? '',
     itemCount: media.length,
     visibility: row.visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL',
+    status: row.status === 'HIDDEN' ? 'HIDDEN' : 'VISIBLE',
     accent: albumColors[Number(row.id) % albumColors.length],
     coverUrl: resolveApiAssetUrl(row.coverImage),
     createdAt: row.createdAt,
@@ -311,21 +326,32 @@ function mapAlbum(row: Record<string, any>, mediaRows: Record<string, any>[]): A
 }
 
 function memberPayload(member: Member) {
+  const dateOfBirth =
+    member.dateOfBirth && yearOf(member.dateOfBirth) === member.birthYear
+      ? member.dateOfBirth
+      : dateFromYear(member.birthYear);
+  const dateOfDeath =
+    member.dateOfDeath && yearOf(member.dateOfDeath) === member.deathYear
+      ? member.dateOfDeath
+      : dateFromYear(member.deathYear);
+
   return {
     fullName: member.fullName,
-    otherName: member.relation ?? null,
+    otherName: member.otherName ?? member.relation ?? null,
     gender: member.gender,
     generation: member.generation,
-    role: member.branch || null,
-    dateOfBirth: dateFromYear(member.birthYear),
+    role: member.role ?? (member.isInLaw ? null : member.branch || null),
+    dateOfBirth,
     isDeceased: member.status === 'deceased',
-    isInLaw: member.branch === 'Dâu/rể',
-    dateOfDeath: dateFromYear(member.deathYear),
+    isInLaw: member.isInLaw ?? member.branch === 'Dâu/rể',
+    dateOfDeath,
     placeOfBirth: member.hometown || null,
     currentAddress: member.address || null,
     avatarUrl: member.avatarUrl || null,
+    education: member.education || null,
     occupation: member.occupation || null,
     biography: member.biography || null,
+    note: member.note || null,
   };
 }
 
@@ -335,10 +361,11 @@ function eventPayload(event: Partial<FamilyEvent> & { title: string; startsAt: s
     description: event.description ?? null,
     eventType: event.eventType ?? 'OTHER',
     status: event.cancelled ? 'CANCELLED' : event.status ?? 'UPCOMING',
-    visibility: event.visibility === 'PUBLIC' ? 'PUBLIC' : 'FAMILY',
+    visibility: event.visibility ?? 'FAMILY',
     startAt: event.startsAt,
     endAt: event.endsAt ?? null,
     location: event.location ?? null,
+    coverImageUrl: event.coverUrl ?? null,
     isRecurring: event.recurrence?.frequency !== 'NONE',
     recurrenceRule: JSON.stringify({
       inputCalendar: event.inputCalendar ?? 'SOLAR',
@@ -376,9 +403,8 @@ function articlePayload(article: Partial<Article> & { title: string }) {
     summary: article.summary ?? null,
     content,
     category: article.category ?? null,
-    status:
-      article.status === 'HIDDEN' ? 'ARCHIVED' : article.status ?? 'DRAFT',
-    visibility: article.visibility === 'PUBLIC' ? 'PUBLIC' : 'FAMILY',
+    status: article.status ?? 'DRAFT',
+    visibility: article.visibility ?? 'FAMILY',
     thumbnailUrl: article.coverUrl ?? null,
     publishedAt:
       article.status === 'PUBLISHED'
@@ -418,7 +444,14 @@ async function getFamilies(user: ApiUser, activeFamilyId: string) {
     }),
   );
   const role = roleForUser(user);
-  return results.filter(Boolean).map((row) => mapFamily(row!, role));
+  const dashboardSettings = await readJson<Record<string, Partial<Family>>>(
+    userStorageKey(DASHBOARD_SETTINGS_KEY, user.id),
+    {},
+  );
+  return results.filter(Boolean).map((row) => {
+    const family = mapFamily(row!, role);
+    return { ...family, ...dashboardSettings[family.id] };
+  });
 }
 
 async function localProfile(user: ApiUser, familyId: string) {
@@ -688,7 +721,14 @@ export const backendService = {
         },
       },
     );
-    return mapFamily(row, family.role);
+    return {
+      ...mapFamily(row, family.role),
+      dashboardTitle: family.dashboardTitle,
+      dashboardMessage: family.dashboardMessage,
+      marqueeMessage: family.marqueeMessage,
+      dashboardImageUrl:
+        family.dashboardImageUrl ?? resolveApiAssetUrl(row.coverImageUrl),
+    };
   },
 
   async deleteFamily(familyId: string) {
@@ -717,7 +757,20 @@ export const backendService = {
         },
       },
     );
-    return mapFamily(row, roleForUser(session.user));
+    const family = {
+      ...mapFamily(row, roleForUser(session.user)),
+      ...input,
+    };
+    const key = userStorageKey(DASHBOARD_SETTINGS_KEY, session.user.id);
+    const settings = await readJson<Record<string, Partial<Family>>>(key, {});
+    settings[familyId] = {
+      dashboardTitle: input.dashboardTitle,
+      dashboardMessage: input.dashboardMessage,
+      marqueeMessage: input.marqueeMessage,
+      dashboardImageUrl: input.dashboardImageUrl,
+    };
+    await writeJson(key, settings);
+    return family;
   },
 
   async addMember(familyId: string, member: Member) {
@@ -814,7 +867,7 @@ export const backendService = {
           title: album.title,
           description: album.description ?? null,
           visibility: album.visibility ?? 'INTERNAL',
-          status: 'VISIBLE',
+          status: album.status ?? 'VISIBLE',
           ...(album.coverUrl !== undefined
             ? { coverImage: album.coverUrl || null }
             : {}),

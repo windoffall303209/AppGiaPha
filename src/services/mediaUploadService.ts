@@ -5,6 +5,7 @@ import { MediaAsset } from '../types';
 import {
   apiRequest,
   getApiSession,
+  isLocalApi,
   resolveApiAssetUrl,
 } from './apiClient';
 
@@ -19,6 +20,7 @@ export interface UploadMediaOptions {
     | 'profile'
     | 'member'
     | 'album'
+    | 'album_cover'
     | 'event'
     | 'post'
     | 'family_dashboard';
@@ -44,21 +46,36 @@ function fileNameFor(asset: ImagePickerAsset) {
   );
 }
 
-async function uploadImage(asset: ImagePickerAsset) {
+function filePart(asset: ImagePickerAsset) {
+  return {
+    uri: asset.uri,
+    name: fileNameFor(asset),
+    type: asset.mimeType || 'image/jpeg',
+  } as any;
+}
+
+async function uploadImage(
+  asset: ImagePickerAsset,
+  options: UploadMediaOptions,
+) {
   const form = new FormData();
-  form.append(
-    'image',
-    {
-      uri: asset.uri,
-      name: fileNameFor(asset),
-      type: asset.mimeType || 'image/jpeg',
-    } as any,
-  );
-  const result = await apiRequest<{ url: string }>('/posts/uploads/images', {
+  form.append('image', filePart(asset));
+  const endpoint =
+    options.entityType === 'family_dashboard' && options.entityId
+      ? `/families/${options.entityId}/cover-image`
+      : options.entityType === 'member' && options.entityId
+        ? `/members/${options.entityId}/avatar`
+      : options.entityType === 'event' && options.entityId
+          ? `/events/${options.entityId}/cover-image`
+          : options.entityType === 'album_cover' && options.entityId
+            ? `/albums/${options.entityId}/cover-image`
+          : `/posts/uploads/images`;
+  const result = await apiRequest<Record<string, any>>(endpoint, {
     method: 'POST',
     body: form,
   });
-  return resolveApiAssetUrl(result.url) ?? result.url;
+  const url = result.url ?? result.coverImageUrl ?? result.coverImage ?? result.avatarUrl;
+  return resolveApiAssetUrl(url) ?? url;
 }
 
 export const mediaUploadService = {
@@ -76,12 +93,38 @@ export const mediaUploadService = {
     const size = asset.fileSize ?? file.size;
     const isVideo = asset.type === 'video';
     const limit = isVideo ? ALBUM_MEDIA_LIMIT : IMAGE_UPLOAD_LIMIT;
-    if (size > limit) {
+    if (isLocalApi && size > limit) {
       throw new Error(
         isVideo
           ? 'Video lớn hơn 6 MB. Ứng dụng chỉ lưu media album dưới 6 MB.'
           : 'Ảnh lớn hơn 5 MB. Đây là giới hạn lưu trữ cục bộ của ứng dụng.',
       );
+    }
+
+    if (options.entityType === 'album' && options.entityId && !isLocalApi) {
+      const form = new FormData();
+      form.append('file', filePart(asset));
+      if (options.caption) form.append('description', options.caption);
+      const row = await apiRequest<Record<string, any>>(
+        `/albums/${options.entityId}/media/uploads`,
+        { method: 'POST', body: form },
+      );
+      const publicUrl = resolveApiAssetUrl(row.url) ?? row.url;
+      return {
+        id: String(row.id),
+        familyId: options.familyId,
+        albumId: options.entityId,
+        ownerId: String(row.uploadedById ?? session.user.id),
+        memberId: options.memberId,
+        bucket: 'family-media',
+        path: publicUrl,
+        kind: row.type === 'VIDEO' ? 'video' : 'image',
+        mimeType: asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'),
+        sizeBytes: size,
+        publicUrl,
+        createdAt: row.uploadedAt ?? new Date().toISOString(),
+        caption: row.description ?? options.caption,
+      };
     }
 
     let publicUrl: string;
@@ -91,7 +134,7 @@ export const mediaUploadService = {
       }
       publicUrl = `data:${asset.mimeType || 'video/mp4'};base64,${await file.base64()}`;
     } else {
-      publicUrl = await uploadImage(asset);
+      publicUrl = await uploadImage(asset, options);
     }
 
     const mimeType =

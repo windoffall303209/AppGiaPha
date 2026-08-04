@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ActivitySelection } from './ActivityDetailScreen';
 import { AppButton } from '../components/AppButton';
 import { AppText } from '../components/AppText';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useImageUpload } from '../hooks/useImageUpload';
 import { useApp } from '../state/AppContext';
 import { colors, radii, spacing } from '../theme/tokens';
-import { Article, EventType } from '../types';
+import { Album, Article, EventType } from '../types';
 
 export type ActivityEditorKind = ActivitySelection['kind'];
 
@@ -20,7 +21,8 @@ interface ActivityEditorScreenProps {
 }
 
 export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: ActivityEditorScreenProps) {
-  const { saveAlbum, saveArticle, saveEvent, deleteActivity } = useApp();
+  const { activeFamily, saveAlbum, saveArticle, saveEvent, deleteActivity } = useApp();
+  const { error: uploadError, pickAndUpload, uploading } = useImageUpload();
   const current = selection?.kind === kind ? selection.item : undefined;
   const event = kind === 'event' ? current as Extract<ActivitySelection, { kind: 'event' }>['item'] | undefined : undefined;
   const article = kind === 'article' ? current as Extract<ActivitySelection, { kind: 'article' }>['item'] | undefined : undefined;
@@ -29,6 +31,7 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
   const [summary, setSummary] = useState(kind === 'article' ? article?.summary ?? '' : kind === 'album' ? album?.description ?? '' : event?.description ?? '');
   const [content, setContent] = useState(article?.content ?? '');
   const [coverUrl, setCoverUrl] = useState(article?.coverUrl ?? '');
+  const [albumCoverUrl, setAlbumCoverUrl] = useState(album?.coverUrl ?? '');
   const [contentBlocks, setContentBlocks] = useState<Article['contentBlocks']>(
     article?.contentBlocks?.length
       ? article.contentBlocks
@@ -38,6 +41,7 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
   );
   const [category, setCategory] = useState(article?.category ?? 'Tin tức');
   const [location, setLocation] = useState(event?.location ?? '');
+  const [eventCoverUrl, setEventCoverUrl] = useState(event?.coverUrl ?? '');
   const [startsAt, setStartsAt] = useState(event?.startsAt?.slice(0, 16) ?? new Date(Date.now() + 86_400_000).toISOString().slice(0, 16));
   const [eventType, setEventType] = useState<EventType>(event?.eventType ?? 'OTHER');
   const [inputCalendar, setInputCalendar] = useState<'SOLAR' | 'LUNAR'>(event?.inputCalendar ?? 'SOLAR');
@@ -45,24 +49,64 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
   const [sendNotification, setSendNotification] = useState(event?.sendNotification ?? false);
   const [eventStatus, setEventStatus] = useState(event?.status ?? 'UPCOMING');
   const [cancelReason, setCancelReason] = useState(event?.cancelReason ?? '');
-  const [visibility, setVisibility] = useState(current?.visibility ?? 'INTERNAL');
+  const [visibility, setVisibility] = useState(current?.visibility ?? (kind === 'album' ? 'INTERNAL' : 'FAMILY'));
   const [publicationStatus, setPublicationStatus] = useState(article?.status ?? 'DRAFT');
+  const [albumStatus, setAlbumStatus] = useState(album?.status ?? 'VISIBLE');
   const [saving, setSaving] = useState(false);
+
+  const chooseArticleImage = async (onSelected: (url: string) => void) => {
+    if (!activeFamily) {
+      Alert.alert('Chưa chọn gia phả', 'Hãy chọn một gia phả trước khi tải ảnh.');
+      return;
+    }
+    const uploaded = await pickAndUpload({
+      allowsEditing: false,
+      bucket: 'family-media',
+      entityId: article?.id,
+      entityType: 'post',
+      familyId: activeFamily.id,
+    });
+    if (uploaded) onSelected(uploaded.publicUrl);
+  };
+
+  const chooseEventCover = async () => {
+    if (!activeFamily) return;
+    const uploaded = await pickAndUpload({
+      allowsEditing: false,
+      bucket: 'family-media',
+      entityId: event?.id,
+      entityType: 'event',
+      familyId: activeFamily.id,
+    });
+    if (uploaded) setEventCoverUrl(uploaded.publicUrl);
+  };
+
+  const chooseAlbumCover = async () => {
+    if (!activeFamily) return;
+    const uploaded = await pickAndUpload({
+      allowsEditing: false,
+      bucket: 'family-media',
+      entityId: album?.id,
+      entityType: 'album_cover',
+      familyId: activeFamily.id,
+    });
+    if (uploaded) setAlbumCoverUrl(uploaded.publicUrl);
+  };
 
   const save = async () => {
     if (!title.trim()) return Alert.alert('Thiếu tiêu đề', 'Hãy nhập tiêu đề cho nội dung.');
     if (kind === 'event' && Number.isNaN(new Date(startsAt).getTime())) return Alert.alert('Thời gian chưa đúng', 'Dùng định dạng 2026-08-18T08:00.');
     setSaving(true);
     try {
-      if (kind === 'event') await saveEvent({ id: current?.id, title, description: summary, location, startsAt: new Date(startsAt).toISOString(), visibility, eventType, inputCalendar, recurrence: { frequency: recurrence, interval: 1 }, sendNotification, status: eventStatus, cancelReason: eventStatus === 'CANCELLED' ? cancelReason : undefined });
+      if (kind === 'event') await saveEvent({ id: current?.id, title, description: summary, location, startsAt: new Date(startsAt).toISOString(), visibility: visibility === 'INTERNAL' ? 'FAMILY' : visibility, eventType, inputCalendar, recurrence: { frequency: recurrence, interval: 1 }, sendNotification, status: eventStatus, cancelReason: eventStatus === 'CANCELLED' ? cancelReason : undefined, coverUrl: eventCoverUrl || undefined });
       if (kind === 'article') {
         const validBlocks = (contentBlocks ?? []).filter((block) => block.value.trim());
         const plainContent = validBlocks.length
           ? validBlocks.filter((block) => block.type !== 'image').map((block) => block.value.trim()).join('\n\n')
           : content;
-        await saveArticle({ id: current?.id, title, summary, content: plainContent, category, visibility, coverUrl, contentBlocks: validBlocks, status: publicationStatus });
+        await saveArticle({ id: current?.id, title, summary, content: plainContent, category, visibility: visibility === 'INTERNAL' ? 'FAMILY' : visibility, coverUrl, contentBlocks: validBlocks, status: publicationStatus });
       }
-      if (kind === 'album') await saveAlbum({ id: current?.id, title, description: summary, visibility, accent: album?.accent ?? '#7A1F2B', coverUrl: album?.coverUrl });
+      if (kind === 'album') await saveAlbum({ id: current?.id, title, description: summary, visibility: visibility === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL', status: albumStatus, accent: album?.accent ?? '#7A1F2B', coverUrl: albumCoverUrl || undefined });
       onSaved();
     } catch (error) {
       Alert.alert('Không thể lưu', error instanceof Error ? error.message : 'Đã có lỗi xảy ra.');
@@ -86,6 +130,10 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
       {kind === 'event' ? <>
         <Field label="Thời gian bắt đầu" value={startsAt} onChangeText={setStartsAt} placeholder="2026-08-18T08:00" />
         <Field label="Địa điểm" value={location} onChangeText={setLocation} placeholder="Từ đường dòng họ" />
+        <Field label="Ảnh bìa (URL, không bắt buộc)" value={eventCoverUrl} onChangeText={setEventCoverUrl} placeholder="https://..." />
+        {eventCoverUrl ? <Image source={{ uri: eventCoverUrl }} style={styles.coverPreview} /> : null}
+        <AppButton icon="image-outline" label="Chọn ảnh sự kiện" loading={uploading} onPress={() => void chooseEventCover()} variant="outline" />
+        {uploadError ? <AppText color={colors.error} variant="caption">{uploadError}</AppText> : null}
         <AppText variant="label">LOẠI SỰ KIỆN</AppText>
         <EventTypeChoices value={eventType} onChange={setEventType} />
         <AppText variant="label">LỊCH NHẬP</AppText>
@@ -101,9 +149,12 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
       <Field label={kind === 'article' ? 'Tóm tắt' : 'Mô tả'} value={summary} onChangeText={setSummary} placeholder="Nhập nội dung" multiline />
       {kind === 'article' ? <>
         <Field label="Ảnh bìa (URL, không bắt buộc)" value={coverUrl} onChangeText={setCoverUrl} placeholder="https://..." />
+        {coverUrl ? <Image source={{ uri: coverUrl }} style={styles.coverPreview} /> : null}
+        <AppButton icon="image-outline" label="Chọn ảnh bìa từ thiết bị" loading={uploading} onPress={() => void chooseArticleImage(setCoverUrl)} variant="outline" />
+        {uploadError ? <AppText color={colors.error} variant="caption">{uploadError}</AppText> : null}
         <AppText variant="label">NỘI DUNG BÀI VIẾT</AppText>
         <AppText color={colors.textSecondary} variant="caption">Thêm đoạn văn, tiêu đề phụ hoặc URL ảnh để soạn nội dung theo khối.</AppText>
-        {(contentBlocks ?? []).map((block, index) => <ContentBlockEditor key={`${block.type}-${index}`} block={block} onChange={(value) => setContentBlocks((blocks) => blocks?.map((item, itemIndex) => itemIndex === index ? { ...item, value } : item))} onDelete={() => setContentBlocks((blocks) => blocks?.filter((_, itemIndex) => itemIndex !== index))} />)}
+        {(contentBlocks ?? []).map((block, index) => <ContentBlockEditor key={`${block.type}-${index}`} block={block} onChange={(value) => setContentBlocks((blocks) => blocks?.map((item, itemIndex) => itemIndex === index ? { ...item, value } : item))} onDelete={() => setContentBlocks((blocks) => blocks?.filter((_, itemIndex) => itemIndex !== index))} onPickImage={block.type === 'image' ? () => void chooseArticleImage((value) => setContentBlocks((blocks) => blocks?.map((item, itemIndex) => itemIndex === index ? { ...item, value } : item))) : undefined} uploading={uploading} />)}
         <View style={styles.blockActions}>
           <BlockButton icon="text-outline" label="Đoạn" onPress={() => setContentBlocks((blocks) => [...(blocks ?? []), { type: 'paragraph', value: '' }])} />
           <BlockButton icon="text" label="Tiêu đề" onPress={() => setContentBlocks((blocks) => [...(blocks ?? []), { type: 'heading', value: '' }])} />
@@ -111,11 +162,29 @@ export function ActivityEditorScreen({ kind, selection, onBack, onSaved }: Activ
         </View>
         {!contentBlocks?.length ? <Field label="Nội dung chi tiết" value={content} onChangeText={setContent} placeholder="Soạn nội dung bài viết" multiline /> : null}
       </> : null}
+      {kind === 'album' ? <>
+        <AppText variant="label">TRẠNG THÁI</AppText>
+        <Choice value={albumStatus} onChange={(value) => setAlbumStatus(value as NonNullable<Album['status']>)} options={[["VISIBLE", "Hiển thị"], ["HIDDEN", "Ẩn"]]} />
+      </> : null}
+      {kind === 'album' ? <>
+        <Field label="Ảnh bìa (URL, không bắt buộc)" value={albumCoverUrl} onChangeText={setAlbumCoverUrl} placeholder="https://..." />
+        {albumCoverUrl ? <Image source={{ uri: albumCoverUrl }} style={styles.coverPreview} /> : null}
+        <AppButton icon="image-outline" label="Chọn ảnh bìa album" loading={uploading} onPress={() => void chooseAlbumCover()} variant="outline" />
+        {uploadError ? <AppText color={colors.error} variant="caption">{uploadError}</AppText> : null}
+      </> : null}
       <AppText variant="label">PHẠM VI HIỂN THỊ</AppText>
-      <Choice value={visibility} onChange={(value) => setVisibility(value as 'PUBLIC' | 'INTERNAL')} options={[['INTERNAL', 'Nội bộ'], ['PUBLIC', 'Công khai']]} />
+      <Choice
+        value={visibility}
+        onChange={(value) => setVisibility(value as typeof visibility)}
+        options={
+          kind === 'album'
+            ? [['INTERNAL', 'Nội bộ'], ['PUBLIC', 'Công khai']]
+            : [['FAMILY', 'Dòng họ'], ['PUBLIC', 'Công khai'], ['ADMIN_ONLY', 'Chỉ quản trị']]
+        }
+      />
       {kind === 'article' ? <>
         <AppText variant="label">TRẠNG THÁI</AppText>
-        <Choice value={publicationStatus} onChange={(value) => setPublicationStatus(value as Article['status'])} options={[['DRAFT', 'Bản nháp'], ['PUBLISHED', 'Xuất bản'], ['HIDDEN', 'Ẩn']]} />
+        <Choice value={publicationStatus} onChange={(value) => setPublicationStatus(value as Article['status'])} options={[['DRAFT', 'Bản nháp'], ['PENDING', 'Chờ duyệt'], ['PUBLISHED', 'Xuất bản'], ['REJECTED', 'Bị từ chối'], ['ARCHIVED', 'Lưu trữ']]} />
       </> : null}
       <AppButton label={current ? 'Lưu thay đổi' : `Tạo ${label.toLowerCase()}`} loading={saving} onPress={() => void save()} />
     </ScrollView>
@@ -126,11 +195,13 @@ function Field({ label, value, onChangeText, placeholder, multiline = false }: {
   return <View style={styles.field}><AppText variant="label">{label.toUpperCase()}</AppText><TextInput multiline={multiline} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.textSecondary} style={[styles.input, multiline && styles.multiline]} value={value} /></View>;
 }
 
-function ContentBlockEditor({ block, onChange, onDelete }: { block: NonNullable<Article['contentBlocks']>[number]; onChange: (value: string) => void; onDelete: () => void }) {
+function ContentBlockEditor({ block, onChange, onDelete, onPickImage, uploading }: { block: NonNullable<Article['contentBlocks']>[number]; onChange: (value: string) => void; onDelete: () => void; onPickImage?: () => void; uploading?: boolean }) {
   const title = block.type === 'paragraph' ? 'ĐOẠN VĂN' : block.type === 'heading' ? 'TIÊU ĐỀ PHỤ' : 'ẢNH (URL)';
   return <View style={styles.blockEditor}>
     <View style={styles.blockHeader}><AppText variant="label">{title}</AppText><Pressable accessibilityLabel="Xóa khối nội dung" onPress={onDelete}><Ionicons color={colors.error} name="trash-outline" size={20} /></Pressable></View>
     <TextInput multiline={block.type === 'paragraph'} onChangeText={onChange} placeholder={block.type === 'image' ? 'https://địa-chỉ-ảnh' : 'Nhập nội dung'} placeholderTextColor={colors.textSecondary} style={[styles.input, block.type === 'paragraph' && styles.multiline]} value={block.value} />
+    {block.type === 'image' && block.value ? <Image source={{ uri: block.value }} style={styles.blockImagePreview} /> : null}
+    {onPickImage ? <AppButton icon="image-outline" label="Chọn ảnh" loading={uploading} onPress={onPickImage} variant="outline" /> : null}
   </View>;
 }
 
@@ -147,4 +218,4 @@ function EventTypeChoices({ value, onChange }: { value: EventType; onChange: (va
   return <View style={styles.typeChoices}>{options.map(([key, label]) => <Pressable key={key} onPress={() => onChange(key)} style={[styles.typeChoice, value === key && styles.choiceSelected]}><AppText color={value === key ? colors.inverse : colors.brand} variant="caption">{label}</AppText></Pressable>)}</View>;
 }
 
-const styles = StyleSheet.create({ container: { backgroundColor: colors.canvas, flex: 1 }, content: { gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xxxl }, field: { gap: spacing.sm }, input: { backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, color: colors.text, fontFamily: 'Inter_400Regular', minHeight: 48, paddingHorizontal: spacing.md }, multiline: { minHeight: 130, paddingTop: spacing.md, textAlignVertical: 'top' }, choice: { flexDirection: 'row', gap: spacing.sm }, choiceItem: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, flex: 1, padding: spacing.md }, choiceSelected: { backgroundColor: colors.brand }, typeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, typeChoice: { backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.round, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, notificationChoice: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, padding: spacing.md }, blockEditor: { backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, gap: spacing.sm, padding: spacing.md }, blockHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, blockActions: { flexDirection: 'row', gap: spacing.sm }, blockButton: { alignItems: 'center', borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, flex: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', padding: spacing.sm } });
+const styles = StyleSheet.create({ container: { backgroundColor: colors.canvas, flex: 1 }, content: { gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xxxl }, field: { gap: spacing.sm }, input: { backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, color: colors.text, fontFamily: 'Inter_400Regular', minHeight: 48, paddingHorizontal: spacing.md }, multiline: { minHeight: 130, paddingTop: spacing.md, textAlignVertical: 'top' }, choice: { flexDirection: 'row', gap: spacing.sm }, choiceItem: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, flex: 1, padding: spacing.md }, choiceSelected: { backgroundColor: colors.brand }, typeChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, typeChoice: { backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.round, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, notificationChoice: { alignItems: 'center', backgroundColor: colors.raised, borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, padding: spacing.md }, blockEditor: { backgroundColor: colors.raised, borderColor: colors.border, borderRadius: radii.md, borderWidth: 1, gap: spacing.sm, padding: spacing.md }, blockHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, blockActions: { flexDirection: 'row', gap: spacing.sm }, blockButton: { alignItems: 'center', borderColor: colors.brand, borderRadius: radii.md, borderWidth: 1, flex: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', padding: spacing.sm }, coverPreview: { borderRadius: radii.lg, height: 190, width: '100%' }, blockImagePreview: { borderRadius: radii.md, height: 180, width: '100%' } });

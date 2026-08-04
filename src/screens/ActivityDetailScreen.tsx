@@ -52,6 +52,7 @@ function EventDetail({ event, onBack, onEdit }: { event: FamilyEvent; onBack: ()
     <View style={styles.container}>
       <ScreenHeader actionLabel={onEdit ? 'Sửa' : undefined} onAction={onEdit} onBack={onBack} title="Chi tiết sự kiện" />
       <ScrollView contentContainerStyle={styles.content}>
+        {event.coverUrl ? <Image source={{ uri: event.coverUrl }} style={styles.eventCover} /> : null}
         <View style={styles.eventHero}>
           <View style={styles.dateBlock}>
             <AppText color={colors.brand} variant="display">
@@ -66,7 +67,7 @@ function EventDetail({ event, onBack, onEdit }: { event: FamilyEvent; onBack: ()
               {event.title}
             </AppText>
             <AppText color={colors.goldSoft} variant="caption">
-              {event.visibility === 'INTERNAL' ? 'Nội bộ dòng họ' : 'Công khai'}
+              {visibilityLabel(event.visibility)}
             </AppText>
           </View>
         </View>
@@ -132,7 +133,7 @@ function ArticleDetail({ article, onBack, onEdit }: { article: Article; onBack: 
         <AppText variant="heading1">{article.title}</AppText>
         <AppText color={colors.brand} variant="caption">
           {article.publishedAt} ·{' '}
-          {article.visibility === 'INTERNAL' ? 'Nội bộ' : 'Công khai'}
+          {visibilityLabel(article.visibility)}
         </AppText>
         <AppText style={styles.lead} variant="bodyMedium">
           {article.summary}
@@ -275,6 +276,12 @@ function AlbumDetail({ album, onBack, onEdit }: { album: Album; onBack: () => vo
   );
 }
 
+function visibilityLabel(visibility: FamilyEvent['visibility'] | Article['visibility']) {
+  if (visibility === 'PUBLIC') return 'Công khai';
+  if (visibility === 'ADMIN_ONLY') return 'Chỉ quản trị';
+  return 'Nội bộ dòng họ';
+}
+
 interface DetailRowProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
@@ -314,6 +321,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.lg,
     padding: spacing.xl,
+  },
+  eventCover: {
+    borderRadius: radii.xl,
+    height: 220,
+    width: '100%',
   },
   dateBlock: {
     alignItems: 'center',

@@ -1,12 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 
 import { AppText } from '../components/AppText';
 import { MemberCard } from '../components/MemberCard';
@@ -53,7 +57,7 @@ export function FamilyScreen({
         (filter === 'male' && member.gender === 'male') ||
         (filter === 'female' && member.gender === 'female') ||
         (filter === 'deceased' && member.status === 'deceased') ||
-        (filter === 'inLaw' && Boolean(member.relation));
+        (filter === 'inLaw' && Boolean(member.isInLaw));
       return matchesQuery && matchesFilter;
     });
   }, [familyMembers, filter, query]);
@@ -107,6 +111,8 @@ function FamilyTree({
   'familyMembers' | 'onOpenMember' | 'onOpenRelationshipFinder'
 >) {
   const [zoom, setZoom] = useState(1);
+  const [exporting, setExporting] = useState(false);
+  const treeCaptureRef = useRef<View>(null);
   const treeLayout = useMemo(
     () => calculateFamilyTreeLayout(familyMembers),
     [familyMembers],
@@ -120,6 +126,42 @@ function FamilyTree({
       : treeLayout.minGeneration === treeLayout.maxGeneration
         ? `ĐỜI THỨ ${treeLayout.minGeneration}`
         : `ĐỜI THỨ ${treeLayout.minGeneration}–${treeLayout.maxGeneration}`;
+
+  const exportTree = async () => {
+    if (!treeCaptureRef.current || treeLayout.nodes.length === 0) {
+      Alert.alert('Chưa có dữ liệu', 'Hãy thêm thành viên trước khi xuất phả đồ.');
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const temporaryUri = await captureRef(treeCaptureRef, {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+      });
+      const exportedFile = new File(Paths.cache, 'So_Do_Gia_Pha.png');
+      if (exportedFile.exists) exportedFile.delete();
+      new File(temporaryUri).copy(exportedFile);
+
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('Đã tạo ảnh', `Ảnh được lưu tạm tại ${exportedFile.uri}`);
+        return;
+      }
+      await Sharing.shareAsync(exportedFile.uri, {
+        dialogTitle: 'Xuất sơ đồ gia phả',
+        mimeType: 'image/png',
+        UTI: 'public.png',
+      });
+    } catch (error) {
+      Alert.alert(
+        'Không thể xuất phả đồ',
+        error instanceof Error ? error.message : 'Đã xảy ra lỗi khi tạo ảnh PNG.',
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <View style={styles.treeContainer}>
@@ -144,6 +186,18 @@ function FamilyTree({
         >
           <Ionicons color={colors.brand} name="git-compare-outline" size={20} />
         </Pressable>
+        <Pressable
+          accessibilityLabel="Xuất phả đồ PNG"
+          disabled={exporting}
+          onPress={() => void exportTree()}
+          style={styles.relationshipButton}
+        >
+          <Ionicons
+            color={colors.brand}
+            name={exporting ? 'hourglass-outline' : 'download-outline'}
+            size={20}
+          />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -153,7 +207,10 @@ function FamilyTree({
       >
         <ScrollView showsVerticalScrollIndicator={false}>
           <View
+            collapsable={false}
+            ref={treeCaptureRef}
             style={{
+              backgroundColor: colors.canvas,
               height: treeLayout.height * zoom,
               width: treeLayout.width * zoom,
             }}

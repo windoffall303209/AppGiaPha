@@ -46,7 +46,8 @@
         }
       ],
       "./plugins/withEmbeddedAndroidBundle",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-sharing"
     ]
   }
 }

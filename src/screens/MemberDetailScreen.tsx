@@ -29,19 +29,28 @@ export function MemberDetailScreen({ member, onBack, onEdit, canManage = false, 
   ].filter((relationship): relationship is [string, string] => Boolean(relationship[1]));
 
   const rows = [
-    ['Ngày sinh', `${member.birthYear}`],
+    ['Tên gọi khác', member.otherName],
+    [
+      'Giới tính',
+      member.gender === 'male' ? 'Nam' : member.gender === 'female' ? 'Nữ' : 'Chưa rõ',
+    ],
+    ['Ngày sinh', displayDate(member.dateOfBirth, member.birthYear)],
+    ['Ngày mất', member.status === 'deceased' ? displayDate(member.dateOfDeath, member.deathYear) : undefined],
     ['Quê quán', member.hometown],
+    ['Trình độ', member.education],
     ['Nghề nghiệp', member.occupation],
+    ['Vai trò', member.role],
+    ['Quan hệ dòng họ', member.isInLaw ? 'Dâu/Rể' : 'Huyết thống'],
     ['Tình trạng', member.status === 'living' ? 'Còn sống' : 'Đã khuất'],
     ['Địa chỉ', member.address],
-  ];
+  ].filter((row): row is [string, string] => Boolean(row[1]));
 
   return (
     <View style={styles.container}>
       <ScreenHeader onBack={onBack} title="Hồ sơ thành viên" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <Avatar initials={member.initials} size={104} />
+          <Avatar imageUrl={member.avatarUrl} initials={member.initials} size={104} />
           <AppText color={colors.inverse} style={styles.centered} variant="heading1">
             {member.fullName}
           </AppText>
@@ -94,6 +103,18 @@ export function MemberDetailScreen({ member, onBack, onEdit, canManage = false, 
           </View>
         </View>
 
+        {member.note ? (
+          <View style={styles.block}>
+            <AppText variant="heading2">Ghi chú</AppText>
+            <View style={styles.biography}>
+              <Ionicons color={colors.gold} name="document-text-outline" size={23} />
+              <AppText color={colors.textSecondary} style={styles.biographyText}>
+                {member.note}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.block}>
           <AppText variant="heading2">Tiểu sử</AppText>
           <View style={styles.biography}>
@@ -108,6 +129,18 @@ export function MemberDetailScreen({ member, onBack, onEdit, canManage = false, 
       </ScrollView>
     </View>
   );
+}
+
+function displayDate(value?: string, fallbackYear?: number) {
+  if (!value) return fallbackYear ? String(fallbackYear) : 'Chưa cập nhật';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 const styles = StyleSheet.create({

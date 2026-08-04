@@ -1,13 +1,14 @@
 # Gia Phả Việt
 
-Ứng dụng gia phả độc lập cho Android và iOS, xây dựng bằng React Native,
-Expo SDK 57 và TypeScript. Nhánh `testapp` giữ nguyên tên bảng, tên cột và hợp
-đồng API chính của website `Thanhkon/web-gia-pha` nhánh `develop`, nhưng lưu dữ
-liệu riêng trên từng thiết bị bằng SQLite.
+Ứng dụng gia phả cho Android và iOS, xây dựng bằng React Native, Expo SDK 57 và
+TypeScript. Nhánh `testapp` giữ tên bảng, tên cột và hợp đồng API của website
+`Thanhkon/web-gia-pha` nhánh `develop`. App có thể dùng SQLite độc lập hoặc kết
+nối trực tiếp NestJS/PostgreSQL của website.
 
 ## Cách hoạt động
 
-- Không cần cài PostgreSQL, NestJS hoặc cấu hình địa chỉ máy chủ.
+- Mặc định không cần PostgreSQL, NestJS hoặc cấu hình địa chỉ máy chủ.
+- Đặt `EXPO_PUBLIC_API_URL` tới URL có hậu tố `/api` để dùng backend web thật.
 - Database `gia_pha_viet_testapp.db` được tự tạo và migration khi ứng dụng khởi động.
 - Có đủ 13 bảng nghiệp vụ tương ứng web: tài khoản, gia phả, thành viên, quan hệ
   cha con, hôn nhân, token, bài viết, sự kiện, vinh danh, yêu cầu chỉnh sửa,
@@ -83,8 +84,10 @@ npm run build:android:eas
 npm run build:ios
 ```
 
-Không cần khai báo `EXPO_PUBLIC_API_URL`. Có thể đặt
-`EXPO_PUBLIC_DEFAULT_FAMILY_ID` nếu muốn chọn gia phả mặc định khác dữ liệu mẫu.
+Không khai báo `EXPO_PUBLIC_API_URL` nếu muốn chạy SQLite độc lập. Để kết nối
+backend web, khai báo ví dụ
+`EXPO_PUBLIC_API_URL=https://api.example.com/api`. Có thể đặt
+`EXPO_PUBLIC_DEFAULT_FAMILY_ID` để chọn gia phả mặc định.
 
 ## Schema tham chiếu
 

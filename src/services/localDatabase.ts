@@ -2,7 +2,7 @@ import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'gia_pha_viet_testapp.db';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const PASSWORD_SALT = 'gia-pha-viet-testapp-v1';
 const LEGACY_NGUYEN_DESCRIPTION =
   'Database SQLite độc lập, giữ cấu trúc và tên trường giống dự án web.';
@@ -44,6 +44,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       generations INTEGER NOT NULL DEFAULT 1,
       "membersCount" INTEGER NOT NULL DEFAULT 0,
       "coverImageUrl" TEXT,
+      "coverImagePublicId" TEXT,
       "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "updatedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -63,6 +64,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       "placeOfBirth" TEXT,
       "currentAddress" TEXT,
       "avatarUrl" TEXT,
+      "avatarPublicId" TEXT,
       education TEXT,
       occupation TEXT,
       biography TEXT,
@@ -128,6 +130,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       status TEXT NOT NULL DEFAULT 'DRAFT',
       visibility TEXT NOT NULL DEFAULT 'FAMILY',
       "thumbnailUrl" TEXT,
+      "thumbnailPublicId" TEXT,
       "publishedAt" TEXT,
       "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "updatedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -150,6 +153,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       "endAt" TEXT,
       location TEXT,
       "coverImageUrl" TEXT,
+      "coverImagePublicId" TEXT,
       "isRecurring" INTEGER NOT NULL DEFAULT 0,
       "recurrenceRule" TEXT,
       "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -170,6 +174,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       description TEXT,
       achievement TEXT,
       "imageUrl" TEXT,
+      "imagePublicId" TEXT,
       "documentUrl" TEXT,
       "awardedAt" TEXT,
       "startAt" TEXT,
@@ -210,6 +215,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       title TEXT NOT NULL,
       description TEXT,
       "coverImage" TEXT,
+      "coverImagePublicId" TEXT,
       visibility TEXT NOT NULL DEFAULT 'INTERNAL',
       status TEXT NOT NULL DEFAULT 'VISIBLE',
       "notifiedAt" TEXT,
@@ -226,6 +232,7 @@ async function createSchema(db: SQLite.SQLiteDatabase) {
       type TEXT NOT NULL,
       url TEXT NOT NULL,
       "thumbnailUrl" TEXT,
+      "cloudinaryPublicId" TEXT,
       "fileName" TEXT NOT NULL,
       description TEXT,
       "uploadedById" INTEGER NOT NULL,
@@ -448,6 +455,28 @@ async function migrateDatabase(
         LEGACY_TRAN_DESCRIPTION,
       );
     });
+  }
+
+  if (currentVersion < 3) {
+    const storageColumns = [
+      ['families', 'coverImagePublicId'],
+      ['members', 'avatarPublicId'],
+      ['posts', 'thumbnailPublicId'],
+      ['events', 'coverImagePublicId'],
+      ['honors', 'imagePublicId'],
+      ['albums', 'coverImagePublicId'],
+      ['album_media', 'cloudinaryPublicId'],
+    ] as const;
+    for (const [table, column] of storageColumns) {
+      const columns = await db.getAllAsync<{ name: string }>(
+        `PRAGMA table_info(${table})`,
+      );
+      if (!columns.some((item) => item.name === column)) {
+        await db.execAsync(
+          `ALTER TABLE ${table} ADD COLUMN "${column}" TEXT`,
+        );
+      }
+    }
   }
 
   if (currentVersion < DATABASE_VERSION) {

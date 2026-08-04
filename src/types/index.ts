@@ -2,7 +2,7 @@ export type MainTab = 'home' | 'family' | 'activities' | 'notifications' | 'acco
 
 export type ActivityTab = 'events' | 'articles' | 'albums';
 
-export type Gender = 'male' | 'female';
+export type Gender = 'male' | 'female' | 'unknown';
 
 export type MemberStatus = 'living' | 'deceased';
 
@@ -40,18 +40,25 @@ export interface Member {
   id: string;
   familyId?: string;
   fullName: string;
+  otherName?: string;
   initials: string;
   gender: Gender;
   birthYear: number;
+  dateOfBirth?: string;
   deathYear?: number;
+  dateOfDeath?: string;
   generation: number;
   branch: string;
+  role?: string;
+  isInLaw?: boolean;
   relation?: string;
   status: MemberStatus;
   hometown: string;
   address: string;
+  education?: string;
   occupation: string;
   biography: string;
+  note?: string;
   fatherId?: string;
   motherId?: string;
   spouseId?: string;
@@ -117,7 +124,7 @@ export interface FamilyEvent {
   time: string;
   location: string;
   description: string;
-  visibility: 'PUBLIC' | 'INTERNAL';
+  visibility: 'PUBLIC' | 'FAMILY' | 'ADMIN_ONLY';
   cancelled?: boolean;
   startsAt?: string;
   endsAt?: string;
@@ -128,6 +135,7 @@ export interface FamilyEvent {
   reminders?: EventReminder[];
   sendNotification?: boolean;
   cancelReason?: string;
+  coverUrl?: string;
 }
 
 export type EventType =
@@ -157,8 +165,8 @@ export interface Article {
   summary: string;
   category: string;
   publishedAt: string;
-  visibility: 'PUBLIC' | 'INTERNAL';
-  status: 'DRAFT' | 'PUBLISHED' | 'HIDDEN';
+  visibility: 'PUBLIC' | 'FAMILY' | 'ADMIN_ONLY';
+  status: 'DRAFT' | 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED';
   content?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -172,6 +180,7 @@ export interface Album {
   description: string;
   itemCount: number;
   visibility: 'PUBLIC' | 'INTERNAL';
+  status?: 'VISIBLE' | 'HIDDEN';
   accent: string;
   coverUrl?: string;
   createdAt?: string;

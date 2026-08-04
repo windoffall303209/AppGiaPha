@@ -31,7 +31,11 @@ export function EventCard({ event, onPress }: EventCardProps) {
         </AppText>
         <View style={styles.visibility}>
           <AppText color={colors.textSecondary} variant="caption">
-            {event.visibility === 'INTERNAL' ? 'Nội bộ' : 'Công khai'}
+            {event.visibility === 'PUBLIC'
+              ? 'Công khai'
+              : event.visibility === 'ADMIN_ONLY'
+                ? 'Chỉ quản trị'
+                : 'Dòng họ'}
           </AppText>
         </View>
       </View>
@@ -77,4 +81,3 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
 });
-

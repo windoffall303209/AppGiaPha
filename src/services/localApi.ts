@@ -59,6 +59,20 @@ function hydrateEditRequest(row: Row): Row {
   return { ...row, changes: parseJson(row.changes, {}) };
 }
 
+async function sha256(value: string) {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value);
+}
+
+function formPart(body: unknown, name: string) {
+  const parts = (body as any)?._parts as Array<[string, any]> | undefined;
+  return parts?.find(([partName]) => partName === name)?.[1];
+}
+
+function uploadedFileUrl(body: unknown, fieldName: string) {
+  const part = formPart(body, fieldName);
+  return typeof part === 'string' ? part : part?.uri;
+}
+
 async function rowOr404(
   db: SQLiteDatabase,
   table: string,
@@ -225,7 +239,7 @@ async function handleAuth(
         tokenHash,
       );
     }
-    return undefined;
+    return { message: 'Logged out' };
   }
 
   if (path === '/auth/change-password' && method === 'POST') {
@@ -242,7 +256,60 @@ async function handleAuth(
       await hashLocalPassword(newPassword),
       user.id,
     );
-    return { success: true };
+    return { message: 'Password has been changed' };
+  }
+
+  if (path === '/auth/forgot-password' && method === 'POST') {
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const response = {
+      message: 'If the email exists, a password reset token has been created',
+    };
+    const user = await db.getFirstAsync<Row>(
+      'SELECT * FROM users WHERE lower(email) = ?',
+      email,
+    );
+    if (!user) return response;
+    const resetToken = Crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    await db.runAsync(
+      `INSERT INTO password_reset_tokens (
+        "userId", "tokenHash", "expiresAt", "createdAt"
+      ) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`,
+      user.id,
+      await sha256(resetToken),
+      expiresAt,
+    );
+    return { ...response, resetToken, expiresAt };
+  }
+
+  if (path === '/auth/reset-password' && method === 'POST') {
+    const resetToken = String(body.resetToken ?? '').trim();
+    const newPassword = String(body.newPassword ?? '');
+    if (!resetToken || newPassword.length < 6) {
+      fail(400, 'Reset token hoặc mật khẩu mới không hợp lệ.');
+    }
+    const token = await db.getFirstAsync<Row>(
+      `SELECT * FROM password_reset_tokens
+       WHERE "tokenHash" = ? AND "usedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP`,
+      await sha256(resetToken),
+    );
+    if (!token) fail(400, 'Invalid or expired reset token');
+    await db.withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.runAsync(
+        'UPDATE users SET "passwordHash" = ?, "updatedAt" = CURRENT_TIMESTAMP WHERE id = ?',
+        await hashLocalPassword(newPassword),
+        token.userId,
+      );
+      await transaction.runAsync(
+        'UPDATE password_reset_tokens SET "usedAt" = CURRENT_TIMESTAMP WHERE id = ?',
+        token.id,
+      );
+      await transaction.runAsync(
+        'UPDATE refresh_tokens SET "revokedAt" = CURRENT_TIMESTAMP WHERE "userId" = ? AND "revokedAt" IS NULL',
+        token.userId,
+      );
+    });
+    return { message: 'Password has been reset' };
   }
 
   return null;
@@ -254,19 +321,34 @@ async function handleFamilies(
   method: HttpMethod,
   body: Row,
   userId: number,
+  query: URLSearchParams,
 ) {
   if (path === '/families' && method === 'POST') {
     const result = await db.runAsync(
       `INSERT INTO families (
         name, "originPlace", description, generations, "membersCount",
-        "coverImageUrl", "createdAt", "updatedAt"
-      ) VALUES (?, ?, ?, 1, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        "coverImageUrl", "coverImagePublicId", "createdAt", "updatedAt"
+      ) VALUES (?, ?, ?, 1, 0, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
       String(body.name ?? '').trim(),
       body.originPlace ?? null,
       body.description ?? null,
       body.coverImageUrl ?? null,
+      body.coverImagePublicId ?? null,
     );
     return rowOr404(db, 'families', Number(result.lastInsertRowId));
+  }
+
+  const familyMemberMatch = path.match(/^\/families\/(\d+)\/members\/(\d+)$/);
+  if (familyMemberMatch && method === 'GET') {
+    const familyId = Number(familyMemberMatch[1]);
+    const memberId = Number(familyMemberMatch[2]);
+    const member = await db.getFirstAsync<Row>(
+      'SELECT * FROM members WHERE id = ? AND "familyId" = ?',
+      memberId,
+      familyId,
+    );
+    if (!member) fail(404, `Member ${memberId} not found in family ${familyId}`);
+    return member;
   }
 
   const workspaceMatch = path.match(/^\/families\/(\d+)\/members$/);
@@ -299,9 +381,9 @@ async function handleFamilies(
       `INSERT INTO members (
         "familyId", "fullName", "otherName", gender, generation, role,
         "dateOfBirth", "isDeceased", "isInLaw", "dateOfDeath", "placeOfBirth",
-        "currentAddress", "avatarUrl", education, occupation, biography, note,
+        "currentAddress", "avatarUrl", "avatarPublicId", education, occupation, biography, note,
         "createdAt", "updatedAt"
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
       familyId,
       body.fullName,
       body.otherName ?? null,
@@ -315,6 +397,7 @@ async function handleFamilies(
       body.placeOfBirth ?? null,
       body.currentAddress ?? null,
       body.avatarUrl ?? null,
+      body.avatarPublicId ?? null,
       body.education ?? null,
       body.occupation ?? null,
       body.biography ?? null,
@@ -330,33 +413,62 @@ async function handleFamilies(
     return rowOr404(db, 'members', Number(result.lastInsertRowId));
   }
 
-  const collectionMatch = path.match(/^\/families\/(\d+)\/(events|posts|albums|edit-requests)$/);
+  const collectionMatch = path.match(/^\/families\/(\d+)\/(events|posts|honors|albums|edit-requests)$/);
   if (collectionMatch) {
     const familyId = Number(collectionMatch[1]);
     const resource = collectionMatch[2];
     await rowOr404(db, 'families', familyId);
     if (method === 'GET') {
+      const includeDeleted = query.get('includeDeleted') === 'true';
+      const status = query.get('status')?.toUpperCase();
+      const visibility = query.get('visibility')?.toUpperCase();
+      const deletedClause = includeDeleted ? '' : 'AND "deletedAt" IS NULL';
       if (resource === 'events') {
         return db.getAllAsync<Row>(
-          'SELECT * FROM events WHERE "familyId" = ? AND "deletedAt" IS NULL ORDER BY "startAt"',
-          familyId,
+          `SELECT * FROM events WHERE "familyId" = ? ${deletedClause}
+           AND (? IS NULL OR status = ?)
+           AND (? IS NULL OR visibility = ?)
+           AND (? IS NULL OR "eventType" = ?)
+           ORDER BY "startAt"`,
+          familyId, status ?? null, status ?? null, visibility ?? null, visibility ?? null,
+          query.get('eventType') ?? null, query.get('eventType') ?? null,
         );
       }
       if (resource === 'posts') {
         return (await db.getAllAsync<Row>(
-          'SELECT * FROM posts WHERE "familyId" = ? AND "deletedAt" IS NULL ORDER BY "createdAt" DESC',
-          familyId,
+          `SELECT * FROM posts WHERE "familyId" = ? ${deletedClause}
+           AND (? IS NULL OR status = ?)
+           AND (? IS NULL OR visibility = ?)
+           ORDER BY "createdAt" DESC`,
+          familyId, status ?? null, status ?? null, visibility ?? null, visibility ?? null,
         )).map(hydratePost);
+      }
+      if (resource === 'honors') {
+        const memberId = query.get('memberId');
+        const honorType = query.get('honorType');
+        return db.getAllAsync<Row>(
+          `SELECT * FROM honors WHERE "familyId" = ? ${deletedClause}
+           AND (? IS NULL OR "memberId" = ?)
+           AND (? IS NULL OR status = ?)
+           AND (? IS NULL OR "honorType" = ?)
+           ORDER BY "displayOrder", "createdAt" DESC`,
+          familyId, memberId, memberId, status ?? null, status ?? null,
+          honorType, honorType,
+        );
       }
       if (resource === 'albums') {
         return db.getAllAsync<Row>(
-          'SELECT * FROM albums WHERE "familyId" = ? AND "deletedAt" IS NULL ORDER BY "createdAt" DESC',
-          familyId,
+          `SELECT * FROM albums WHERE "familyId" = ? ${deletedClause}
+           AND (? IS NULL OR status = ?)
+           AND (? IS NULL OR visibility = ?)
+           ORDER BY "createdAt" DESC`,
+          familyId, status ?? null, status ?? null, visibility ?? null, visibility ?? null,
         );
       }
       return (await db.getAllAsync<Row>(
-        'SELECT * FROM edit_requests WHERE "familyId" = ? ORDER BY "createdAt" DESC',
-        familyId,
+        `SELECT * FROM edit_requests WHERE "familyId" = ?
+         AND (? IS NULL OR status = ?) ORDER BY "createdAt" DESC`,
+        familyId, status ?? null, status ?? null,
       )).map(hydrateEditRequest);
     }
     if (method === 'POST') {
@@ -365,11 +477,12 @@ async function handleFamilies(
           `INSERT INTO events (
             "familyId", "createdById", "relatedMemberId", title, description,
             "eventType", status, visibility, "startAt", "endAt", location,
-            "coverImageUrl", "isRecurring", "recurrenceRule", "createdAt", "updatedAt"
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            "coverImageUrl", "coverImagePublicId", "isRecurring", "recurrenceRule", "createdAt", "updatedAt"
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
           familyId, userId, body.relatedMemberId ?? null, body.title, body.description ?? null,
           body.eventType ?? 'OTHER', body.status ?? 'UPCOMING', body.visibility ?? 'FAMILY',
           body.startAt, body.endAt ?? null, body.location ?? null, body.coverImageUrl ?? null,
+          body.coverImagePublicId ?? null,
           body.isRecurring ? 1 : 0, body.recurrenceRule ?? null,
         );
         return rowOr404(db, 'events', Number(result.lastInsertRowId));
@@ -378,22 +491,39 @@ async function handleFamilies(
         const result = await db.runAsync(
           `INSERT INTO posts (
             "familyId", "authorId", title, slug, summary, content, category, status,
-            visibility, "thumbnailUrl", "publishedAt", "createdAt", "updatedAt"
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            visibility, "thumbnailUrl", "thumbnailPublicId", "publishedAt", "createdAt", "updatedAt"
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
           familyId, userId, body.title, body.slug ?? null, body.summary ?? null,
           JSON.stringify(body.content ?? []), body.category ?? null, body.status ?? 'DRAFT',
-          body.visibility ?? 'FAMILY', body.thumbnailUrl ?? null, body.publishedAt ?? null,
+          body.visibility ?? 'FAMILY', body.thumbnailUrl ?? body.coverImage ?? null,
+          body.thumbnailPublicId ?? body.coverImagePublicId ?? null, body.publishedAt ?? null,
         );
         return hydratePost(await rowOr404(db, 'posts', Number(result.lastInsertRowId)));
+      }
+      if (resource === 'honors') {
+        const result = await db.runAsync(
+          `INSERT INTO honors (
+            "familyId", "memberId", "createdById", title, "honorType",
+            description, achievement, "imageUrl", "imagePublicId", "documentUrl",
+            "awardedAt", "startAt", "endAt", status, "displayOrder",
+            "createdAt", "updatedAt"
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+          familyId, body.memberId, userId, body.title, body.honorType ?? 'OTHER',
+          body.description ?? null, body.achievement ?? null, body.imageUrl ?? null,
+          body.imagePublicId ?? null, body.documentUrl ?? null, body.awardedAt ?? null,
+          body.startAt ?? null, body.endAt ?? null, body.status ?? 'ACTIVE',
+          body.displayOrder ?? 0,
+        );
+        return rowOr404(db, 'honors', Number(result.lastInsertRowId));
       }
       if (resource === 'albums') {
         const result = await db.runAsync(
           `INSERT INTO albums (
             "familyId", "createdById", title, description, "coverImage", visibility,
-            status, "createdAt", "updatedAt"
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            "coverImagePublicId", status, "createdAt", "updatedAt"
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
           familyId, userId, body.title, body.description ?? null, body.coverImage ?? null,
-          body.visibility ?? 'INTERNAL', body.status ?? 'VISIBLE',
+          body.visibility ?? 'INTERNAL', body.coverImagePublicId ?? null, body.status ?? 'VISIBLE',
         );
         return { ...(await rowOr404(db, 'albums', Number(result.lastInsertRowId))), media: [] };
       }
@@ -410,6 +540,17 @@ async function handleFamilies(
     }
   }
 
+  const familyCoverMatch = path.match(/^\/families\/(\d+)\/cover-image$/);
+  if (familyCoverMatch && method === 'POST') {
+    const familyId = Number(familyCoverMatch[1]);
+    const url = uploadedFileUrl(body, 'image');
+    if (!url) fail(400, 'Image file is required');
+    return updateById(db, 'families', familyId, {
+      coverImageUrl: url,
+      coverImagePublicId: null,
+    }, ['coverImageUrl', 'coverImagePublicId']);
+  }
+
   const familyMatch = path.match(/^\/families\/(\d+)$/);
   if (familyMatch) {
     const familyId = Number(familyMatch[1]);
@@ -417,6 +558,7 @@ async function handleFamilies(
     if (method === 'PATCH') {
       return updateById(db, 'families', familyId, body, [
         'name', 'originPlace', 'description', 'generations', 'membersCount', 'coverImageUrl',
+        'coverImagePublicId',
       ]);
     }
     if (method === 'DELETE') {
@@ -433,11 +575,47 @@ async function handleResources(
   method: HttpMethod,
   body: Row,
   userId: number,
+  query: URLSearchParams,
 ) {
+  if (path === '/users' && method === 'GET') {
+    const users = await db.getAllAsync<Row>('SELECT * FROM users ORDER BY id');
+    return users.map(userPayload);
+  }
+  if (path === '/users' && method === 'POST') {
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const password = String(body.password ?? '');
+    if (!email || password.length < 6) fail(400, 'Email hoặc mật khẩu không hợp lệ.');
+    const existing = await db.getFirstAsync('SELECT id FROM users WHERE lower(email) = ?', email);
+    if (existing) fail(409, 'Email đã tồn tại.');
+    const result = await db.runAsync(
+      `INSERT INTO users (email, "passwordHash", name, "createdAt", "updatedAt")
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      email, await hashLocalPassword(password), body.name ?? null,
+    );
+    return userPayload(await rowOr404(db, 'users', Number(result.lastInsertRowId)));
+  }
+
+  const userEmailMatch = path.match(/^\/users\/email\/(.+)$/);
+  if (userEmailMatch && method === 'GET') {
+    const email = decodeURIComponent(userEmailMatch[1]).trim().toLowerCase();
+    const user = await db.getFirstAsync<Row>('SELECT * FROM users WHERE lower(email) = ?', email);
+    if (!user) fail(404, `User with email ${email} not found`);
+    return userPayload(user);
+  }
+
   const userMatch = path.match(/^\/users\/(\d+)$/);
-  if (userMatch && method === 'PATCH') {
-    const row = await updateById(db, 'users', Number(userMatch[1]), body, ['email', 'name']);
-    return userPayload(row);
+  if (userMatch) {
+    const userIdToManage = Number(userMatch[1]);
+    if (method === 'GET') return userPayload(await rowOr404(db, 'users', userIdToManage));
+    if (method === 'PATCH') {
+      const row = await updateById(db, 'users', userIdToManage, body, ['email', 'name']);
+      return userPayload(row);
+    }
+    if (method === 'DELETE') {
+      const row = userPayload(await rowOr404(db, 'users', userIdToManage));
+      await db.runAsync('DELETE FROM users WHERE id = ?', userIdToManage);
+      return row;
+    }
   }
 
   if (path === '/parent-child-relations' && method === 'POST') {
@@ -463,11 +641,12 @@ async function handleResources(
   const memberMatch = path.match(/^\/members\/(\d+)$/);
   if (memberMatch) {
     const memberId = Number(memberMatch[1]);
+    if (method === 'GET') return rowOr404(db, 'members', memberId);
     if (method === 'PATCH') {
       return updateById(db, 'members', memberId, body, [
         'fullName', 'otherName', 'gender', 'generation', 'role', 'dateOfBirth',
         'isDeceased', 'isInLaw', 'dateOfDeath', 'placeOfBirth', 'currentAddress',
-        'avatarUrl', 'education', 'occupation', 'biography', 'note',
+        'avatarUrl', 'avatarPublicId', 'education', 'occupation', 'biography', 'note',
       ]);
     }
     if (method === 'DELETE') {
@@ -483,14 +662,27 @@ async function handleResources(
     }
   }
 
-  const resourceMatch = path.match(/^\/(events|posts|albums)\/(\d+)$/);
+  const memberAvatarMatch = path.match(/^\/members\/(\d+)\/avatar$/);
+  if (memberAvatarMatch && method === 'POST') {
+    const memberId = Number(memberAvatarMatch[1]);
+    const url = uploadedFileUrl(body, 'image');
+    if (!url) fail(400, 'Image file is required');
+    return updateById(db, 'members', memberId, {
+      avatarUrl: url,
+      avatarPublicId: null,
+    }, ['avatarUrl', 'avatarPublicId']);
+  }
+
+  const resourceMatch = path.match(/^\/(events|posts|honors|albums)\/(\d+)$/);
   if (resourceMatch) {
     const resource = resourceMatch[1];
     const id = Number(resourceMatch[2]);
     if (resource === 'events') {
+      if (method === 'GET') return rowOr404(db, 'events', id);
       if (method === 'PATCH') return updateById(db, 'events', id, body, [
         'relatedMemberId', 'title', 'description', 'eventType', 'status', 'visibility',
-        'startAt', 'endAt', 'location', 'coverImageUrl', 'isRecurring', 'recurrenceRule',
+        'startAt', 'endAt', 'location', 'coverImageUrl', 'coverImagePublicId',
+        'isRecurring', 'recurrenceRule',
       ]);
       if (method === 'DELETE') {
         await db.runAsync('UPDATE events SET "deletedAt" = CURRENT_TIMESTAMP WHERE id = ?', id);
@@ -498,10 +690,11 @@ async function handleResources(
       }
     }
     if (resource === 'posts') {
+      if (method === 'GET') return hydratePost(await rowOr404(db, 'posts', id));
       if (method === 'PATCH') {
         return hydratePost(await updateById(db, 'posts', id, body, [
           'title', 'slug', 'summary', 'content', 'category', 'status', 'visibility',
-          'thumbnailUrl', 'publishedAt',
+          'thumbnailUrl', 'thumbnailPublicId', 'publishedAt',
         ]));
       }
       if (method === 'DELETE') {
@@ -509,19 +702,35 @@ async function handleResources(
         return undefined;
       }
     }
+    if (resource === 'honors') {
+      if (method === 'GET') return rowOr404(db, 'honors', id);
+      if (method === 'PATCH') return updateById(db, 'honors', id, body, [
+        'memberId', 'title', 'honorType', 'description', 'achievement',
+        'imageUrl', 'imagePublicId', 'documentUrl', 'awardedAt', 'startAt',
+        'endAt', 'status', 'displayOrder',
+      ]);
+      if (method === 'DELETE') {
+        await db.runAsync('UPDATE honors SET "deletedAt" = CURRENT_TIMESTAMP WHERE id = ?', id);
+        return undefined;
+      }
+    }
     if (resource === 'albums') {
       if (method === 'GET') {
+        const includeDeletedMedia = query.get('includeDeletedMedia') === 'true';
         return {
           ...(await rowOr404(db, 'albums', id)),
           media: await db.getAllAsync<Row>(
-            'SELECT * FROM album_media WHERE "albumId" = ? AND "deletedAt" IS NULL ORDER BY "uploadedAt"',
+            `SELECT * FROM album_media WHERE "albumId" = ?
+             ${includeDeletedMedia ? '' : 'AND "deletedAt" IS NULL'}
+             ORDER BY "uploadedAt"`,
             id,
           ),
         };
       }
       if (method === 'PATCH') {
         const album = await updateById(db, 'albums', id, body, [
-          'title', 'description', 'coverImage', 'visibility', 'status', 'notifiedAt',
+          'title', 'description', 'coverImage', 'coverImagePublicId',
+          'visibility', 'status', 'notifiedAt',
         ]);
         return {
           ...album,
@@ -537,6 +746,74 @@ async function handleResources(
     }
   }
 
+  const restoreMatch = path.match(/^\/(events|posts|honors|albums)\/(\d+)\/restore$/);
+  if (restoreMatch && method === 'PATCH') {
+    const table = restoreMatch[1];
+    const id = Number(restoreMatch[2]);
+    await rowOr404(db, table, id);
+    await db.runAsync(
+      `UPDATE ${table} SET "deletedAt" = NULL, "updatedAt" = CURRENT_TIMESTAMP WHERE id = ?`,
+      id,
+    );
+    const row = await rowOr404(db, table, id);
+    return table === 'posts' ? hydratePost(row) : row;
+  }
+
+  const entityImageMatch = path.match(/^\/(events|honors|albums)\/(\d+)\/(cover-image|image)$/);
+  if (entityImageMatch && method === 'POST') {
+    const [, resource, rawId] = entityImageMatch;
+    const id = Number(rawId);
+    const url = uploadedFileUrl(body, 'image');
+    if (!url) fail(400, 'Image file is required');
+    if (resource === 'events') {
+      return updateById(db, 'events', id, { coverImageUrl: url, coverImagePublicId: null }, [
+        'coverImageUrl', 'coverImagePublicId',
+      ]);
+    }
+    if (resource === 'honors') {
+      return updateById(db, 'honors', id, { imageUrl: url, imagePublicId: null }, [
+        'imageUrl', 'imagePublicId',
+      ]);
+    }
+    return updateById(db, 'albums', id, { coverImage: url, coverImagePublicId: null }, [
+      'coverImage', 'coverImagePublicId',
+    ]);
+  }
+
+  const albumMediaUploadMatch = path.match(/^\/albums\/(\d+)\/media\/uploads$/);
+  if (albumMediaUploadMatch && method === 'POST') {
+    const albumId = Number(albumMediaUploadMatch[1]);
+    await rowOr404(db, 'albums', albumId);
+    const filePart = formPart(body, 'file');
+    const url = uploadedFileUrl(body, 'file');
+    if (!url) fail(400, 'Media file is required');
+    const mimeType = String(filePart?.type ?? 'image/jpeg');
+    const result = await db.runAsync(
+      `INSERT INTO album_media (
+        "albumId", type, url, "thumbnailUrl", "cloudinaryPublicId", "fileName",
+        description, "uploadedById", "uploadedAt"
+      ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+      albumId, mimeType.startsWith('video/') ? 'VIDEO' : 'IMAGE', url,
+      mimeType.startsWith('video/') ? null : url,
+      filePart?.name ?? `media-${Date.now()}`,
+      formPart(body, 'description') ?? null, userId, new Date().toISOString(),
+    );
+    return rowOr404(db, 'album_media', Number(result.lastInsertRowId));
+  }
+
+  const albumMediaRestoreMatch = path.match(/^\/albums\/(\d+)\/media\/(\d+)\/restore$/);
+  if (albumMediaRestoreMatch && method === 'PATCH') {
+    const albumId = Number(albumMediaRestoreMatch[1]);
+    const mediaId = Number(albumMediaRestoreMatch[2]);
+    const media = await rowOr404(db, 'album_media', mediaId);
+    if (Number(media.albumId) !== albumId) fail(404, 'Album media not found');
+    await db.runAsync(
+      'UPDATE album_media SET "deletedAt" = NULL WHERE id = ?',
+      mediaId,
+    );
+    return rowOr404(db, 'album_media', mediaId);
+  }
+
   const albumMediaMatch = path.match(/^\/albums\/(\d+)\/media(?:\/(\d+))?$/);
   if (albumMediaMatch) {
     const albumId = Number(albumMediaMatch[1]);
@@ -544,21 +821,36 @@ async function handleResources(
     if (!mediaId && method === 'POST') {
       const result = await db.runAsync(
         `INSERT INTO album_media (
-          "albumId", type, url, "thumbnailUrl", "fileName", description,
+          "albumId", type, url, "thumbnailUrl", "cloudinaryPublicId", "fileName", description,
           "uploadedById", "uploadedAt"
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         albumId, body.type ?? 'IMAGE', body.url, body.thumbnailUrl ?? null,
-        body.fileName ?? `media-${Date.now()}`, body.description ?? null,
+        body.cloudinaryPublicId ?? null, body.fileName ?? `media-${Date.now()}`, body.description ?? null,
         userId, new Date().toISOString(),
       );
       return rowOr404(db, 'album_media', Number(result.lastInsertRowId));
     }
     if (mediaId && method === 'PATCH') {
-      return updateById(db, 'album_media', mediaId, body, ['description']);
+      return updateById(db, 'album_media', mediaId, body, [
+        'type', 'url', 'thumbnailUrl', 'cloudinaryPublicId', 'fileName', 'description',
+      ]);
     }
     if (mediaId && method === 'DELETE') {
       await db.runAsync('UPDATE album_media SET "deletedAt" = CURRENT_TIMESTAMP WHERE id = ?', mediaId);
       return undefined;
+    }
+  }
+
+  const editRequestMatch = path.match(/^\/edit-requests\/(\d+)$/);
+  if (editRequestMatch) {
+    const requestId = Number(editRequestMatch[1]);
+    if (method === 'GET') {
+      return hydrateEditRequest(await rowOr404(db, 'edit_requests', requestId));
+    }
+    if (method === 'DELETE') {
+      const row = hydrateEditRequest(await rowOr404(db, 'edit_requests', requestId));
+      await db.runAsync('DELETE FROM edit_requests WHERE id = ?', requestId);
+      return { deleted: true, id: row.id };
     }
   }
 
@@ -583,17 +875,17 @@ async function handleResources(
         ]);
       }
       await transaction.runAsync(
-        `UPDATE edit_requests SET status = ?, "reviewedBy" = ?,
+        `UPDATE edit_requests SET status = ?, "reviewedBy" = ?, "adminNote" = ?,
          "reviewedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP WHERE id = ?`,
-        approve ? 'APPROVED' : 'REJECTED', body.reviewedBy ?? '', request.id,
+        approve ? 'APPROVED' : 'REJECTED', body.reviewedBy ?? 'Admin',
+        body.adminNote ?? null, request.id,
       );
     });
     return hydrateEditRequest(await rowOr404(db, 'edit_requests', Number(request.id)));
   }
 
   if (path === '/posts/uploads/images' && method === 'POST') {
-    const parts = (body as any)?._parts as Array<[string, { uri?: string }]> | undefined;
-    const uri = parts?.find(([name]) => name === 'image')?.[1]?.uri;
+    const uri = uploadedFileUrl(body, 'image');
     if (!uri) fail(400, 'Ảnh đã chọn không còn khả dụng.');
     return { url: uri };
   }
@@ -606,9 +898,15 @@ export async function localApiRequest<T>(
   options: LocalApiRequestOptions = {},
 ): Promise<T> {
   const db = await getLocalDatabase();
-  const path = `/${rawPath.replace(/^\/+/, '').split('?')[0]}`;
+  const [rawPathname, rawQuery = ''] = rawPath.split('?', 2);
+  const path = `/${rawPathname.replace(/^\/+/, '')}`;
+  const query = new URLSearchParams(rawQuery);
   const method = options.method ?? 'GET';
   const body = objectBody(options.body);
+
+  if (path === '/' && method === 'GET') {
+    return 'Hello World!' as T;
+  }
 
   if (path.startsWith('/auth/')) {
     const authResult = await handleAuth(db, path, method, body, options.session);
@@ -616,9 +914,9 @@ export async function localApiRequest<T>(
   }
 
   const userId = requiredUserId(options.session);
-  const familyResult = await handleFamilies(db, path, method, body, userId);
+  const familyResult = await handleFamilies(db, path, method, body, userId, query);
   if (familyResult !== null) return familyResult as T;
-  const resourceResult = await handleResources(db, path, method, body, userId);
+  const resourceResult = await handleResources(db, path, method, body, userId, query);
   if (resourceResult !== null) return resourceResult as T;
 
   fail(404, 'Tính năng này chưa được hỗ trợ.');
